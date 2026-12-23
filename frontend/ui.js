@@ -17,13 +17,37 @@
     return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
   }
 
+  let _brandSeq = 0;
   // Uniform Lucide-style line icon library
   const ICONS = {
-    brand: (size = 32) => `<svg width="${size}" height="${size}" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-      <rect width="40" height="40" rx="10" fill="#294C3A"/>
-      <path d="M20 7.5 31 12.2v7.9c0 6.8-4.6 12-11 12.9-6.4-.9-11-6.1-11-12.9v-7.9L20 7.5Z" stroke="#E8EEE5" stroke-width="1.8" stroke-linejoin="round"/>
-      <path d="m15.2 20.4 3.4 3.4 6.6-6.9" stroke="#B69A62" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>`,
+    brand: (size = 34) => {
+      const uid = ++_brandSeq;
+      return `<svg width="${size}" height="${size}" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="sxBg${uid}" x1="4" y1="2" x2="40" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#355F85"/>
+          <stop offset="0.55" stop-color="#264561"/>
+          <stop offset="1" stop-color="#192D40"/>
+        </linearGradient>
+        <linearGradient id="sxFacetL${uid}" x1="12" y1="10" x2="22" y2="34" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#B9D0E6" stop-opacity="0.92"/>
+          <stop offset="1" stop-color="#7EA6A4" stop-opacity="0.72"/>
+        </linearGradient>
+        <linearGradient id="sxFacetR${uid}" x1="32" y1="10" x2="22" y2="34" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#DCE8F4" stop-opacity="0.96"/>
+          <stop offset="1" stop-color="#8FA1CF" stop-opacity="0.8"/>
+        </linearGradient>
+      </defs>
+      <rect width="44" height="44" rx="11" fill="url(#sxBg${uid})"/>
+      <rect x="0.75" y="0.75" width="42.5" height="42.5" rx="10.25" stroke="#B6CCE0" stroke-opacity="0.28" stroke-width="1"/>
+      <path d="M22 7.2 33.4 12v8.8c0 7.5-4.9 13.4-11.4 15.6C15.5 34.2 10.6 28.3 10.6 20.8V12L22 7.2Z" stroke="#C6D9EA" stroke-opacity="0.9" stroke-width="1.4" stroke-linejoin="round"/>
+      <path d="M22 10.4 13.6 14v6.4c0 5.4 3.4 9.7 8.4 11.7V10.4Z" fill="url(#sxFacetL${uid})" fill-opacity="0.22"/>
+      <path d="M22 10.4 30.4 14v6.4c0 5.4-3.4 9.7-8.4 11.7V10.4Z" fill="url(#sxFacetR${uid})" fill-opacity="0.16"/>
+      <path d="M16.8 16.5 27.2 26.9M27.2 16.5 16.8 26.9" stroke="#E4EEF7" stroke-width="2" stroke-linecap="round"/>
+      <path d="M22 18.2 25.5 21.7 22 25.2 18.5 21.7 22 18.2Z" fill="#1D3348" stroke="#C9AD75" stroke-width="1.4" stroke-linejoin="round"/>
+      <circle cx="22" cy="21.7" r="1.35" fill="#DFC793"/>
+    </svg>`;
+    },
     dashboard: (s) => svg('<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>', s),
     scan: (s) => svg('<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="3" y1="12" x2="21" y2="12"/>', s),
     cases: (s) => svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>', s),
@@ -55,6 +79,11 @@
     rotate: (s) => svg('<path d="M21 2v6h-6"/><path d="M21 13a9 9 0 1 1-3-6.7L21 8"/>', s),
     filter: (s) => svg('<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>', s),
     eye: (s) => svg('<path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>', s),
+    edit: (s) => svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"/>', s),
+    clock: (s) => svg('<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>', s),
+    database: (s) => svg('<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/>', s),
+    layers: (s) => svg('<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>', s),
+    key: (s) => svg('<circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3"/>', s),
   };
 
   function icon(name, size = 16) {
@@ -73,17 +102,19 @@
 
   function chartPalette() {
     return {
-      forest: token('--veil-forest', '#294C3A'),
-      sage: token('--veil-sage', '#A3B49F'),
-      sageLight: token('--veil-sage-light', '#E8EEE5'),
-      brass: token('--veil-brass', '#B69A62'),
-      safe: token('--sx-safe', '#2B6B4F'),
-      warn: token('--sx-warn', '#8D6F34'),
-      danger: token('--sx-danger', '#9B3F38'),
-      info: token('--sx-info', '#3B5E6B'),
-      insufficient: token('--sx-neutral-status', '#5F5570'),
-      border: token('--veil-border', '#DFE5DC'),
-      muted: token('--veil-muted', '#748078'),
+      forest: token('--veil-forest', '#2D5678'),
+      periwinkle: token('--sx-periwinkle', '#5B6EA6'),
+      sage: token('--veil-sage', '#8EA8A3'),
+      sageLight: token('--veil-sage-light', '#C6D7DD'),
+      surface: token('--veil-surface', '#D8E3EE'),
+      brass: token('--veil-brass', '#B0945E'),
+      safe: token('--sx-safe', '#286353'),
+      warn: token('--sx-warn', '#7A5D28'),
+      danger: token('--sx-danger', '#8A3940'),
+      info: token('--sx-info', '#2D5378'),
+      insufficient: token('--sx-neutral-status', '#4F4978'),
+      border: token('--veil-border', '#B4C5D6'),
+      muted: token('--veil-muted', '#455B70'),
     };
   }
 
@@ -137,7 +168,7 @@
   function riskGauge(score, classification, size = 168) {
     const p = chartPalette();
     const clamped = Math.max(0, Math.min(100, Number(score) || 0));
-    const cx = size / 2, cy = size * 0.54, r = size * 0.39;
+    const cx = size / 2, cy = size * 0.52, r = size * 0.39;
     const pt = (a, rad) => [cx + rad * Math.cos(a), cy - rad * Math.sin(a)];
     const arc = (a0, a1) => {
       const [x0, y0] = pt(a0, r), [x1, y1] = pt(a1, r);
@@ -145,21 +176,23 @@
     };
     const isInsuff = classification === 'INSUFFICIENT_EVIDENCE';
     const segs = isInsuff
-      ? `<path d="${arc(Math.PI, 0)}" stroke="${p.insufficient}" stroke-width="11" fill="none" stroke-linecap="round" stroke-dasharray="6 5" opacity="0.8"/>`
+      ? `<path d="${arc(Math.PI, 0)}" stroke="${p.insufficient}" stroke-width="11" fill="none" stroke-linecap="round" stroke-dasharray="6 5" opacity="0.78"/>`
       : `<path d="${arc(Math.PI, Math.PI * 0.72)}" stroke="${p.safe}" stroke-width="11" fill="none" stroke-linecap="round"/>
          <path d="${arc(Math.PI * 0.70, Math.PI * 0.35)}" stroke="${p.brass}" stroke-width="11" fill="none" stroke-linecap="round"/>
          <path d="${arc(Math.PI * 0.33, 0)}" stroke="${p.danger}" stroke-width="11" fill="none" stroke-linecap="round"/>`;
     const ang = Math.PI - (clamped / 100) * Math.PI;
-    const [nx, ny] = pt(ang, r * 0.78);
+    const [mx, my] = pt(ang, r);
     const valColor = isInsuff ? p.insufficient : classification === 'HIGH_RISK' ? p.danger : classification === 'REVIEW_REQUIRED' ? p.warn : p.safe;
+    const ink = token('--veil-ink', '#162433');
+    const surface = token('--veil-surface', '#D8E3EE');
     return `<div style="display:flex;flex-direction:column;align-items:center">
-      <svg viewBox="0 0 ${size} ${Math.round(size * 0.62)}" width="${size}" height="${Math.round(size * 0.62)}" role="img" aria-label="Risk assessment score ${isInsuff ? 'insufficient evidence' : clamped + ' out of 100'}">
+      <svg viewBox="0 0 ${size} ${Math.round(size * 0.59)}" width="${size}" height="${Math.round(size * 0.59)}" role="img" aria-label="Risk assessment score ${isInsuff ? 'insufficient evidence' : clamped + ' out of 100'}">
+        <path d="${arc(Math.PI, 0)}" stroke="rgba(22,36,51,0.08)" stroke-width="15" fill="none" stroke-linecap="round"/>
         ${segs}
-        <circle cx="${cx}" cy="${cy}" r="4.5" fill="#202B25"/>
-        <line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#202B25" stroke-width="2.4" stroke-linecap="round"/>
+        ${isInsuff ? '' : `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="7.5" fill="${surface}" stroke="${ink}" stroke-width="2.6"/>`}
+        <text x="${cx}" y="${(cy - 6).toFixed(1)}" text-anchor="middle" font-family="Manrope, Inter, sans-serif" font-size="30" font-weight="700" fill="${valColor}">${isInsuff ? '—' : clamped}</text>
       </svg>
-      <div style="font-family:var(--sx-font-display);font-size:30px;font-weight:700;margin-top:-34px;line-height:1;color:${valColor}">${isInsuff ? '—' : clamped}</div>
-      <div class="sx-eyebrow" style="margin-top:4px">${isInsuff ? 'Insufficient Evidence' : 'Risk Score / 100'}</div>
+      <div class="sx-eyebrow" style="margin-top:-2px">${isInsuff ? 'Insufficient Evidence' : 'Risk Score / 100'}</div>
     </div>`;
   }
 
@@ -193,12 +226,34 @@
     };
   }
 
+  function humanize(s) {
+    return (s || '—').replace(/_/g, ' ');
+  }
+
+  function statusVariant(st) {
+    const k = String(st || '').toUpperCase();
+    if (['LOW_RISK', 'VERIFIED', 'CLEAR', 'MATCH', 'FUZZY_MATCH', 'SUCCESS', 'GOOD', 'ACTIVE', 'IMPLEMENTED', 'PASS', 'APPROVED', 'CONSISTENT'].includes(k)) return 'safe';
+    if (['HIGH_RISK', 'REJECTED', 'FLAGGED', 'CONTRADICTION', 'MISMATCH', 'FAILED', 'DENIED', 'FAIL', 'UNUSABLE', 'REVOKED', 'HIGH'].includes(k)) return 'danger';
+    if (['REVIEW_REQUIRED', 'ESCALATED', 'CAUTION', 'UNCERTAIN', 'EXTRACTION_UNCERTAINTY', 'HEURISTIC_ONLY', 'LIMITED', 'MODERATE', 'DEMO', 'URGENT'].includes(k)) return 'warn';
+    if (['INSUFFICIENT_EVIDENCE', 'INSUFFICIENT_DATA', 'UNABLE_TO_DETERMINE'].includes(k)) return 'purple';
+    if (['FURTHER_VERIFICATION_REQUIRED', 'PLANNED', 'INFO'].includes(k)) return 'info';
+    if (['PENDING_REVIEW', 'PENDING', 'CANDIDATE'].includes(k)) return 'forest';
+    return 'neutral';
+  }
+
+  function statusBadge(st, customLabel = null) {
+    return badge(customLabel || humanize(st), statusVariant(st));
+  }
+
   global.ShieldXUI = {
     esc,
+    humanize,
     icon,
     token,
     chartPalette,
     badge,
+    statusVariant,
+    statusBadge,
     alert,
     emptyState,
     skeletonRows,

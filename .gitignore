@@ -1,12 +1,45 @@
+﻿# Python caches and virtual environments
 __pycache__/
 *.py[cod]
+.pytest_cache/
 .venv/
 venv/
+
+# Secrets and environment files
 .env
-shieldx.db
+.env.*
+!.env.example
+!.env.*.example
+
+# Local databases and journals
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+
+# Runtime backups, uploaded documents and generated previews
+backend/backups/
+backend/storage/
 uploads/
-.pytest_cache/
+storage/
+previews/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+
+# Generated ML models
+backend/models/*.joblib
+
+# Generated distribution archives
+dist/*.zip
+
+# IDE and operating system
 .vscode/
 .idea/
 .DS_Store
-backend/models/*.joblib
+Thumbs.db

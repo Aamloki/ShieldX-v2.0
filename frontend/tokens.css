@@ -1,57 +1,86 @@
 /* =========================================================================
-   ShieldX 2.0 — VEIL Design System Tokens (Pass 1 Foundation)
-   Warm-neutral & deep forest-green visual philosophy
+   ShieldX 2.0 — Identity Intelligence Design System Tokens
+   Misty powder blue, soft periwinkle, cool slate & muted sage atmosphere.
+   Zero plain white main-content surfaces; layered tonal depth throughout.
    ========================================================================= */
 
 :root {
-  /* ---------------- Brand & Neutral Palette (VEIL) ---------------- */
-  --veil-bg: #F6F7F2;              /* Warm off-white primary canvas */
-  --veil-bg-ivory: #F0F2EA;        /* Soft ivory secondary surface */
-  --veil-surface: #FFFFFF;         /* Elevated card / modal / input surface */
-  --veil-surface-subtle: #FAFBF8;  /* Very gentle elevated tint */
+  /* ---------------- Layered Atmospheric Surface System ---------------- */
+  /* Lightest → slightly deeper: Canvas → Card → Panel / Input → Table Head */
+  --veil-bg: #E6EEF5;              /* Pale powder-blue primary canvas */
+  --veil-bg-ivory: #CDD9E6;        /* Deeper misty blue-grey nested panels & wells */
+  --veil-surface: #D8E3EE;         /* Elevated card / modal surface (tinted, not white) */
+  --veil-surface-subtle: #CFDBE7;  /* Subtle inner container / drawer tint */
+  --sx-surface-grad: linear-gradient(180deg, #DDE6F0 0%, #D4E0EB 100%);
+  --sx-surface-panel: #C9D6E4;     /* Information boxes, callout strips, text wells */
+  --sx-surface-input: #CFDCE8;     /* Recessed form inputs & selects */
+  --sx-surface-input-focus: #E2EAF2; /* Soft illuminated focus state (still tinted) */
+  --sx-surface-thead: #BFCEE0;     /* Table & comparison column headers */
+  --sx-surface-row: #D9E3EE;       /* Table default row */
+  --sx-surface-row-alt: #D2DDE9;   /* Table alternating row */
+  --sx-surface-row-hover: #C5D5E6; /* Table hover wash */
+  --sx-topbar-bg: rgba(214, 226, 238, 0.86);
 
-  --veil-forest: #294C3A;          /* Primary deep forest green */
-  --veil-forest-hover: #1F3B2D;    /* Hover / pressed forest green */
-  --veil-forest-deep: #182E23;     /* High-contrast sidebar / viewer ground */
-  --veil-forest-tint: rgba(41, 76, 58, 0.08);
+  /* ---------------- Primary Dusk-Slate & Cerulean Brand Accents ---------------- */
+  --veil-forest: #2D5678;          /* Primary steel-cerulean accent */
+  --veil-forest-hover: #224460;    /* Hover / pressed cerulean */
+  --veil-forest-deep: #1B3146;     /* Dusk-slate sidebar & document viewer */
+  --veil-forest-mid: #25415B;      /* Sidebar gradient mid-stop */
+  --veil-forest-tint: rgba(45, 86, 120, 0.11);
+  --sx-grad-primary: linear-gradient(135deg, #2D587C 0%, #3F6C94 100%);
+  --sx-grad-primary-hover: linear-gradient(135deg, #234766 0%, #335B7E 100%);
+  --sx-grad-periwinkle: linear-gradient(135deg, #4C5F96 0%, #6478B0 100%);
+  --sx-grad-sage: linear-gradient(135deg, #2F685B 0%, #427F70 100%);
+  --sx-grad-danger: linear-gradient(135deg, #8B3E44 0%, #A35158 100%);
+  --sx-grad-brass: linear-gradient(135deg, #8D7140 0%, #A88B54 100%);
+  --sx-grad-active-nav: linear-gradient(135deg, #DBE7F2 0%, #CADAD9 100%);
 
-  --veil-sage: #A3B49F;            /* Muted sage secondary accent */
-  --veil-sage-strong: #6E826B;     /* Accessible sage text/stroke accent */
-  --veil-sage-light: #E8EEE5;      /* Light sage active / hover wash */
+  /* ---------------- Supporting Sage, Periwinkle & Antique Brass ---------------- */
+  --veil-sage: #8EA8A3;            /* Muted misty sage accent */
+  --veil-sage-strong: #496D68;     /* Accessible sage text/icon stroke */
+  --veil-sage-light: #C6D7DD;      /* Soft misty blue-sage wash */
+  --sx-periwinkle: #5B6EA6;        /* Soft periwinkle accent */
+  --sx-periwinkle-soft: #CFD6EA;   /* Soft periwinkle wash */
+  --sx-periwinkle-border: #AAB5D4; /* Periwinkle border */
 
-  --veil-ink: #202B25;             /* Primary charcoal-green ink */
-  --veil-ink-soft: #39463F;        /* Subheadings & strong labels */
-  --veil-muted: #748078;           /* Muted grey-green secondary text */
-  --veil-faint: #8F9992;           /* Metadata, placeholders, captions */
+  --veil-brass: #B0945E;           /* Restrained antique brass glint */
+  --veil-brass-dark: #7A5F2E;      /* Accessible brass ink on mist */
+  --veil-brass-soft: #E5DEC9;      /* Muted warm-sand tint (harmonized w/ cool mist) */
 
-  --veil-border: #DFE5DC;          /* Primary hairline border */
-  --veil-border-soft: #EAEFE7;     /* Inner table / list divider */
-  --veil-border-strong: #C9D3C5;   /* Focused / emphasized border */
+  /* ---------------- High-Readability Slate Typography Ink ---------------- */
+  --veil-ink: #162433;             /* Primary deep slate ink (AA/AAA on mist) */
+  --veil-ink-soft: #2A3F53;        /* Subheadings & strong labels */
+  --veil-muted: #455B70;           /* Secondary text (WCAG AA on #D8E3EE) */
+  --veil-faint: #597085;           /* Metadata, placeholders, captions */
+  --sx-ink-on-dark: #E8F0F6;       /* Crisp mist ink on dusk sidebar */
+  --sx-muted-on-dark: #B6C8D9;     /* Soft mist secondary on dusk sidebar */
 
-  --veil-brass: #B69A62;           /* Restrained antique brass highlight */
-  --veil-brass-dark: #8D6F34;      /* Accessible brass text on light */
-  --veil-brass-soft: #F6F0E2;      /* Soft antique-brass tint */
+  /* ---------------- Delicate Structural Borders ---------------- */
+  --veil-border: #B4C5D6;          /* Primary hairline border */
+  --veil-border-soft: #C2D1DF;     /* Inner table / list divider */
+  --veil-border-strong: #93A9BF;   /* Focused / emphasized border */
+  --sx-highlight-edge: inset 0 1px 0 rgba(240, 246, 252, 0.52);
 
   /* ---------------- Harmonized Semantic Status Tokens ---------------- */
-  --sx-safe: #2B6B4F;
-  --sx-safe-soft: #E6F1EB;
-  --sx-safe-border: #C4DDD0;
+  --sx-safe: #286353;
+  --sx-safe-soft: #C6DDD7;
+  --sx-safe-border: #9FC2B9;
 
-  --sx-warn: #8D6F34;
-  --sx-warn-soft: #F6F0E2;
-  --sx-warn-border: #E5D5B2;
+  --sx-warn: #7A5D28;
+  --sx-warn-soft: #E5DCC8;
+  --sx-warn-border: #CBBF9F;
 
-  --sx-danger: #9B3F38;
-  --sx-danger-soft: #F8EAE8;
-  --sx-danger-border: #E7C3BF;
+  --sx-danger: #8A3940;
+  --sx-danger-soft: #E6CFD2;
+  --sx-danger-border: #CEABB0;
 
-  --sx-info: #3B5E6B;
-  --sx-info-soft: #E8F0F2;
-  --sx-info-border: #C6D8DE;
+  --sx-info: #2D5378;
+  --sx-info-soft: #C8D9EB;
+  --sx-info-border: #9FB9D4;
 
-  --sx-neutral-status: #5F5570;
-  --sx-neutral-status-soft: #EFECF3;
-  --sx-neutral-status-border: #D8D1E1;
+  --sx-neutral-status: #4F4978;
+  --sx-neutral-status-soft: #D4D2E6;
+  --sx-neutral-status-border: #B3AFCE;
 
   /* ---------------- Typography ---------------- */
   --sx-font-display: 'Manrope', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -90,35 +119,30 @@
   --sx-sp-12: 48px;
 
   /* ---------------- Corner Radii ---------------- */
-  --sx-r-xs: 5px;
-  --sx-r-sm: 8px;
-  --sx-r-md: 11px;
-  --sx-r-lg: 14px;
-  --sx-r-xl: 18px;
+  --sx-r-xs: 6px;
+  --sx-r-sm: 9px;
+  --sx-r-md: 12px;
+  --sx-r-lg: 15px;
+  --sx-r-xl: 20px;
   --sx-r-pill: 9999px;
 
-  /* ---------------- Restrained Warm Elevation ---------------- */
-  --sx-sh-xs: 0 1px 2px rgba(32, 43, 37, 0.04);
-  --sx-sh-sm: 0 1px 3px rgba(32, 43, 37, 0.05), 0 1px 2px rgba(32, 43, 37, 0.03);
-  --sx-sh-md: 0 6px 18px rgba(24, 46, 35, 0.06), 0 2px 6px rgba(24, 46, 35, 0.04);
-  --sx-sh-lg: 0 20px 44px rgba(24, 46, 35, 0.14), 0 4px 12px rgba(24, 46, 35, 0.06);
+  /* ---------------- Soft Atmospheric Slate Elevation ---------------- */
+  --sx-sh-xs: 0 1px 2px rgba(22, 36, 51, 0.06), var(--sx-highlight-edge);
+  --sx-sh-sm: 0 2px 6px rgba(22, 36, 51, 0.07), 0 1px 2px rgba(22, 36, 51, 0.04), var(--sx-highlight-edge);
+  --sx-sh-md: 0 8px 22px rgba(25, 44, 66, 0.09), 0 2px 6px rgba(25, 44, 66, 0.05), var(--sx-highlight-edge);
+  --sx-sh-lg: 0 22px 46px rgba(20, 36, 54, 0.18), 0 4px 14px rgba(20, 36, 54, 0.08);
+  --sx-sh-btn: 0 2px 8px rgba(34, 68, 96, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 
   /* ---------------- Focus Ring & Transitions ---------------- */
-  --sx-ring: 0 0 0 3px rgba(41, 76, 58, 0.16);
+  --sx-ring: 0 0 0 3px rgba(76, 95, 150, 0.24);
   --sx-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --sx-tr-fast: 140ms var(--sx-ease);
-  --sx-tr-base: 220ms var(--sx-ease);
+  --sx-tr-fast: 150ms var(--sx-ease);
+  --sx-tr-base: 240ms var(--sx-ease);
 
   /* ---------------- Layout & Z-Index Layers ---------------- */
-  --sx-sidebar-w: 258px;
+  --sx-sidebar-w: 266px;
   --sx-topbar-h: 64px;
-  --sx-content-max: 1440px;
-
-  /* Breakpoint reference:
-     Desktop: > 1200px
-     Laptop:  <= 1200px
-     Tablet:  <= 1080px (collapsible sidebar)
-     Mobile:  <= 680px  (single-column grids & stacked bars) */
+  --sx-content-max: 1460px;
 
   --sx-z-base: 1;
   --sx-z-topbar: 40;
@@ -135,13 +159,14 @@
   .sx-no-print,
   .sidebar,
   .topbar,
+  .demo-strip,
   .toast-host,
   #modalHost {
     display: none !important;
   }
   body {
     background: #FFFFFF !important;
-    color: #202B25 !important;
+    color: #162433 !important;
   }
 }
 
