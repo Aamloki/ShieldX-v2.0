@@ -1,0 +1,156 @@
+/* =========================================================================
+   ShieldX 2.0 — VEIL Design System Tokens (Pass 1 Foundation)
+   Warm-neutral & deep forest-green visual philosophy
+   ========================================================================= */
+
+:root {
+  /* ---------------- Brand & Neutral Palette (VEIL) ---------------- */
+  --veil-bg: #F6F7F2;              /* Warm off-white primary canvas */
+  --veil-bg-ivory: #F0F2EA;        /* Soft ivory secondary surface */
+  --veil-surface: #FFFFFF;         /* Elevated card / modal / input surface */
+  --veil-surface-subtle: #FAFBF8;  /* Very gentle elevated tint */
+
+  --veil-forest: #294C3A;          /* Primary deep forest green */
+  --veil-forest-hover: #1F3B2D;    /* Hover / pressed forest green */
+  --veil-forest-deep: #182E23;     /* High-contrast sidebar / viewer ground */
+  --veil-forest-tint: rgba(41, 76, 58, 0.08);
+
+  --veil-sage: #A3B49F;            /* Muted sage secondary accent */
+  --veil-sage-strong: #6E826B;     /* Accessible sage text/stroke accent */
+  --veil-sage-light: #E8EEE5;      /* Light sage active / hover wash */
+
+  --veil-ink: #202B25;             /* Primary charcoal-green ink */
+  --veil-ink-soft: #39463F;        /* Subheadings & strong labels */
+  --veil-muted: #748078;           /* Muted grey-green secondary text */
+  --veil-faint: #8F9992;           /* Metadata, placeholders, captions */
+
+  --veil-border: #DFE5DC;          /* Primary hairline border */
+  --veil-border-soft: #EAEFE7;     /* Inner table / list divider */
+  --veil-border-strong: #C9D3C5;   /* Focused / emphasized border */
+
+  --veil-brass: #B69A62;           /* Restrained antique brass highlight */
+  --veil-brass-dark: #8D6F34;      /* Accessible brass text on light */
+  --veil-brass-soft: #F6F0E2;      /* Soft antique-brass tint */
+
+  /* ---------------- Harmonized Semantic Status Tokens ---------------- */
+  --sx-safe: #2B6B4F;
+  --sx-safe-soft: #E6F1EB;
+  --sx-safe-border: #C4DDD0;
+
+  --sx-warn: #8D6F34;
+  --sx-warn-soft: #F6F0E2;
+  --sx-warn-border: #E5D5B2;
+
+  --sx-danger: #9B3F38;
+  --sx-danger-soft: #F8EAE8;
+  --sx-danger-border: #E7C3BF;
+
+  --sx-info: #3B5E6B;
+  --sx-info-soft: #E8F0F2;
+  --sx-info-border: #C6D8DE;
+
+  --sx-neutral-status: #5F5570;
+  --sx-neutral-status-soft: #EFECF3;
+  --sx-neutral-status-border: #D8D1E1;
+
+  /* ---------------- Typography ---------------- */
+  --sx-font-display: 'Manrope', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --sx-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --sx-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --sx-fs-micro: 0.6875rem;   /* 11px */
+  --sx-fs-xs: 0.75rem;        /* 12px */
+  --sx-fs-sm: 0.8125rem;      /* 13px */
+  --sx-fs-base: 0.875rem;     /* 14px */
+  --sx-fs-md: 0.96875rem;     /* 15.5px */
+  --sx-fs-lg: 1.125rem;       /* 18px */
+  --sx-fs-xl: 1.375rem;       /* 22px */
+  --sx-fs-2xl: 1.75rem;       /* 28px */
+  --sx-fs-display: 2.125rem;  /* 34px */
+
+  --sx-fw-regular: 400;
+  --sx-fw-medium: 500;
+  --sx-fw-semibold: 600;
+  --sx-fw-bold: 700;
+
+  --sx-lh-tight: 1.18;
+  --sx-lh-snug: 1.32;
+  --sx-lh-normal: 1.5;
+  --sx-lh-relaxed: 1.65;
+
+  /* ---------------- Spacing Scale (4px Grid) ---------------- */
+  --sx-sp-1: 4px;
+  --sx-sp-2: 8px;
+  --sx-sp-3: 12px;
+  --sx-sp-4: 16px;
+  --sx-sp-5: 20px;
+  --sx-sp-6: 24px;
+  --sx-sp-8: 32px;
+  --sx-sp-10: 40px;
+  --sx-sp-12: 48px;
+
+  /* ---------------- Corner Radii ---------------- */
+  --sx-r-xs: 5px;
+  --sx-r-sm: 8px;
+  --sx-r-md: 11px;
+  --sx-r-lg: 14px;
+  --sx-r-xl: 18px;
+  --sx-r-pill: 9999px;
+
+  /* ---------------- Restrained Warm Elevation ---------------- */
+  --sx-sh-xs: 0 1px 2px rgba(32, 43, 37, 0.04);
+  --sx-sh-sm: 0 1px 3px rgba(32, 43, 37, 0.05), 0 1px 2px rgba(32, 43, 37, 0.03);
+  --sx-sh-md: 0 6px 18px rgba(24, 46, 35, 0.06), 0 2px 6px rgba(24, 46, 35, 0.04);
+  --sx-sh-lg: 0 20px 44px rgba(24, 46, 35, 0.14), 0 4px 12px rgba(24, 46, 35, 0.06);
+
+  /* ---------------- Focus Ring & Transitions ---------------- */
+  --sx-ring: 0 0 0 3px rgba(41, 76, 58, 0.16);
+  --sx-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sx-tr-fast: 140ms var(--sx-ease);
+  --sx-tr-base: 220ms var(--sx-ease);
+
+  /* ---------------- Layout & Z-Index Layers ---------------- */
+  --sx-sidebar-w: 258px;
+  --sx-topbar-h: 64px;
+  --sx-content-max: 1440px;
+
+  /* Breakpoint reference:
+     Desktop: > 1200px
+     Laptop:  <= 1200px
+     Tablet:  <= 1080px (collapsible sidebar)
+     Mobile:  <= 680px  (single-column grids & stacked bars) */
+
+  --sx-z-base: 1;
+  --sx-z-topbar: 40;
+  --sx-z-scrim: 55;
+  --sx-z-sidebar: 60;
+  --sx-z-popover: 80;
+  --sx-z-modal: 120;
+  --sx-z-toast: 200;
+  --sx-z-tooltip: 250;
+}
+
+/* Base print polish foundation */
+@media print {
+  .sx-no-print,
+  .sidebar,
+  .topbar,
+  .toast-host,
+  #modalHost {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+    color: #202B25 !important;
+  }
+}
+
+/* Respect user motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
