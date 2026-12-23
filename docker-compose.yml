@@ -1,0 +1,48 @@
+services:
+  shieldx:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      SHIELDX_ENV: ${SHIELDX_ENV:-development}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-shieldx}:${POSTGRES_PASSWORD:-shieldx_dev_password}@postgres:5432/${POSTGRES_DB:-shieldx}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev_only_replace_me_with_64_char_random_secret_key_for_prod}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-60}
+      STORAGE_ENCRYPTION_KEY: ${STORAGE_ENCRYPTION_KEY:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000}
+      LOG_JSON: ${LOG_JSON:-false}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      DIGILOCKER_CLIENT_ID: ${DIGILOCKER_CLIENT_ID:-}
+      DIGILOCKER_CLIENT_SECRET: ${DIGILOCKER_CLIENT_SECRET:-}
+      DIGILOCKER_API_BASE: ${DIGILOCKER_API_BASE:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - shieldx_storage:/app/storage
+      - shieldx_models:/app/models
+      - shieldx_backups:/app/backups
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-shieldx}
+      POSTGRES_USER: ${POSTGRES_USER:-shieldx}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-shieldx_dev_password}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-shieldx} -d ${POSTGRES_DB:-shieldx}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  shieldx_storage:
+  shieldx_models:
+  shieldx_backups:

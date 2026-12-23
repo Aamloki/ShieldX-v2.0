@@ -1,0 +1,10 @@
+{
+  "backup_id": "20261223T160023Z",
+  "created_at": "2026-12-23T16:00:23.120398+00:00",
+  "event_count": 6,
+  "head_sequence_no": 6,
+  "head_event_id": "79a9b4b1bb144983b8b25440d6da6fa2",
+  "head_event_hash": "2fd0655d63c401f7e53ae8b9211ea2304c618ae8aaa995d0022821ac8689c320",
+  "backup_file": "audit_backup_20261223T160023Z.jsonl",
+  "backup_file_sha256": "c1d84d5d3ecb7cfee391ebf5f5a4aa88bb260efbd3ce11e7977c9fbad40c4d50"
+}

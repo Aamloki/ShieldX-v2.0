@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: shieldx
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: SHIELDX_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: STORAGE_ENCRYPTION_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: REQUIRE_HTTPS
+        value: "true"
+      - key: LOG_JSON
+        value: "true"

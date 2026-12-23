@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+shieldx.db
+uploads/
+.pytest_cache/
+.vscode/
+.idea/
+.DS_Store
+backend/models/*.joblib

@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shieldx-platform"
+version = "2.0.0"
+description = "Government-oriented AI-powered identity intelligence, multilingual document verification, and hash-linked audit platform."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "ShieldX Team" }]
+
+dependencies = [
+    "fastapi==0.115.12",
+    "uvicorn[standard]==0.34.2",
+    "python-multipart==0.0.20",
+    "pydantic==2.11.3",
+    "sqlalchemy==2.0.40",
+    "python-dotenv==1.1.0",
+    "psycopg[binary]==3.2.6",
+    "httpx==0.28.1",
+    "PyJWT==2.10.1",
+    "pwdlib==0.2.1",
+    "argon2-cffi==25.1.0",
+    "cryptography==44.0.2",
+    "numpy>=2.0.0",
+    "Pillow>=11.0.0",
+    "opencv-python-headless>=4.10.0",
+    "scikit-image>=0.24.0",
+    "pytesseract>=0.3.13",
+    "pypdfium2>=4.30.0",
+    "pdf2image>=1.17.0",
+    "reportlab>=4.2.0",
+    "scikit-learn>=1.5.0",
+    "joblib>=1.4.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0.0"]
+ocr-cloud = ["sarvamai>=0.1.33"]
+ocr-paddle = ["paddleocr>=3.0.0", "paddlepaddle>=3.0.0"]
+biometrics = ["insightface>=0.7.3"]
+
+[project.scripts]
+shieldx-server = "backend.app.cli:run_server"
+shieldx-verify-audit = "backend.app.cli:verify_audit_cli"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["backend*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
