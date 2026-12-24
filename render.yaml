@@ -1,3 +1,9 @@
+databases:
+  - name: shieldx-db
+    databaseName: shieldx
+    user: shieldx
+    plan: starter
+
 services:
   - type: web
     name: shieldx
@@ -5,18 +11,54 @@ services:
     dockerfilePath: ./backend/Dockerfile
     dockerContext: .
     healthCheckPath: /api/v1/health
+    disk:
+      name: shieldx-data
+      mountPath: /data
+      sizeGB: 10
     envVars:
       - key: SHIELDX_ENV
         value: production
+      - key: ENABLE_DEMO_SEED
+        value: "false"
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: shieldx-db
+          property: connectionString
+      - key: STORAGE_DIR
+        value: /data/storage
+      - key: MODELS_DIR
+        value: /data/models
+      - key: BACKUPS_DIR
+        value: /data/backups
+      - key: RATE_LIMIT_BACKEND
+        value: database
+      - key: RATE_LIMIT_FAIL_CLOSED
+        value: "true"
+      - key: REQUIRE_ENCRYPTION
+        value: "true"
+      - key: MAX_UPLOAD_MB
+        value: "10"
+      - key: MAX_REQUEST_MB
+        value: "25"
+      - key: SESSION_IDLE_MINUTES
+        value: "30"
+      - key: SESSION_MAX_HOURS
+        value: "8"
+      - key: REQUIRE_HTTPS
+        value: "true"
+      - key: LOG_JSON
+        value: "true"
+      # Secrets and deployment-specific values — set in Render Dashboard (never commit)
       - key: JWT_SECRET_KEY
         sync: false
       - key: STORAGE_ENCRYPTION_KEY
         sync: false
       - key: ALLOWED_ORIGINS
         sync: false
-      - key: REQUIRE_HTTPS
-        value: "true"
-      - key: LOG_JSON
-        value: "true"
+      # Optional first-boot administrator provisioning (remove BOOTSTRAP_ADMIN_PASSWORD after first login)
+      - key: BOOTSTRAP_ADMIN_USERNAME
+        sync: false
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      - key: BOOTSTRAP_ADMIN_EMAIL
+        sync: false

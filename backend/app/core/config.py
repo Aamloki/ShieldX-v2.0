@@ -79,6 +79,23 @@ def _parse_csv(value: str | None) -> list[str]:
     return [x.strip() for x in value.split(",") if x.strip()]
 
 
+def normalize_database_url(raw_url: str | None) -> str:
+    """Normalize PostgreSQL URLs to use psycopg v3 (postgresql+psycopg://).
+
+    Render and many PaaS providers issue `postgres://` or `postgresql://` URLs.
+    SQLAlchemy 2.0 rejects `postgres://` and defaults `postgresql://` to psycopg2,
+    which is not installed in ShieldX (we ship `psycopg[binary]` v3).
+    """
+    url = (raw_url or "").strip()
+    if not url:
+        return ""
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url[len("postgresql://") :]
+    return url
+
+
 def validate_encryption_key(raw_key: str | None) -> tuple[bool, str | None]:
     """Validate STORAGE_ENCRYPTION_KEY strength without ever returning key material."""
     key = (raw_key or "").strip()
@@ -277,10 +294,10 @@ class Settings:
         if self.env not in VALID_ENVS:
             raise ValueError(f"Invalid SHIELDX_ENV='{self.env}'. Must be one of {sorted(VALID_ENVS)}.")
 
-        # Database URL
+        # Database URL (normalize Render postgres:// / postgresql:// to psycopg v3)
         default_db = self.backend_dir / ("shieldx_test.db" if self.env == "test" else "shieldx.db")
-        raw_db = os.getenv("DATABASE_URL")
-        self.database_url = raw_db.strip() if raw_db and raw_db.strip() else f"sqlite:///{default_db.as_posix()}"
+        normalized_db = normalize_database_url(os.getenv("DATABASE_URL"))
+        self.database_url = normalized_db if normalized_db else f"sqlite:///{default_db.as_posix()}"
 
         # Runtime directories
         self.storage_dir = Path(os.getenv("STORAGE_DIR", str(self.backend_dir / "storage"))).resolve()

@@ -34,11 +34,12 @@ COPY backend /app
 COPY frontend /app/frontend
 COPY scripts /app/scripts
 
-RUN mkdir -p /app/storage /app/models /app/backups && chown -R shieldx:shieldx /app
+RUN mkdir -p /app/storage /app/models /app/backups /data/storage /data/models /data/backups \
+    && chown -R shieldx:shieldx /app /data
 USER shieldx
 
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD curl -fsS http://127.0.0.1:8000/api/v1/health || exit 1
+  CMD sh -c 'curl -fsS http://127.0.0.1:${PORT:-8000}/api/v1/health || exit 1'
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "mkdir -p \"${STORAGE_DIR:-/app/storage}\" \"${MODELS_DIR:-/app/models}\" \"${BACKUPS_DIR:-/app/backups}\" && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
