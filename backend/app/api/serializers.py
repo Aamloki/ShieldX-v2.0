@@ -140,6 +140,20 @@ def serialize_case_detail(
     if should_mask:
         ver_data = mask_fields_dict(ver_data, doc_type=s.document_type, mask_name=True)
 
+    raw_fc = s.field_confidences or {}
+    if should_mask and raw_fc:
+        field_confidences = {}
+        for k, meta in raw_fc.items():
+            if isinstance(meta, dict):
+                mc = dict(meta)
+                if mc.get("source_line"):
+                    mc["source_line"] = "[MASKED FOR PRIVACY]"
+                field_confidences[k] = mc
+            else:
+                field_confidences[k] = meta
+    else:
+        field_confidences = raw_fc
+
     documents = [
         {
             "id": d.id,
@@ -203,7 +217,7 @@ def serialize_case_detail(
         "duplicate_matches": s.duplicate_matches or [],
         "verification_data": ver_data,
         "extracted_fields": extracted,
-        "field_confidences": s.field_confidences or {},
+        "field_confidences": field_confidences,
         "raw_text": "[MASKED FOR PRIVACY]" if (should_mask and not s.is_anonymized and s.raw_text) else (s.raw_text or ""),
         "document_quality": s.document_quality or {},
         "anomalies": s.anomalies_data or [],

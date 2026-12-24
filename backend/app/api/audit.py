@@ -7,7 +7,12 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from ..audit import AuditLog
-from ..audit_service import create_audit_event, create_audit_backup, list_audit_backups
+from ..audit_service import (
+    create_audit_event,
+    create_audit_backup,
+    get_external_anchor_status,
+    list_audit_backups,
+)
 from ..audit_verify import verify_audit_chain_db
 from ..database import get_db
 from ..models import ensure_utc
@@ -142,4 +147,7 @@ def trigger_audit_backup(
 def get_audit_backups(
     user: AuthenticatedUser = Depends(require_permission("audit")),
 ):
-    return {"backups": list_audit_backups()}
+    return {
+        "backups": list_audit_backups(),
+        "external_anchoring": get_external_anchor_status(),
+    }

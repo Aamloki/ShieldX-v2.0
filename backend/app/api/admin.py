@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from ..audit_service import create_audit_event
 from ..core.config import settings
+from ..core.rate_limit import rate_limiter
 from ..core.security import password_hash_algorithm
 from ..core.storage import secure_storage
 from ..database import get_db
@@ -45,12 +46,21 @@ def health(db: Session = Depends(get_db)):
 @router.get("/api/v1/system/public-info")
 def public_info():
     """Minimal non-sensitive metadata for login page environment banner."""
-    return {
+    payload: dict = {
         "app_name": settings.app_name,
         "version": settings.app_version,
         "environment": settings.env,
         "is_demo": settings.is_demo,
     }
+    # Never expose demo account hints or credentials in production!
+    if not settings.is_production and settings.allow_demo_seed and settings.env in {"demo", "development"}:
+        payload["demo_accounts_hint"] = [
+            {"role": "Administrator", "username": "admin"},
+            {"role": "Analyst", "username": "analyst"},
+            {"role": "Reviewer", "username": "reviewer"},
+            {"role": "Auditor", "username": "auditor"},
+        ]
+    return payload
 
 
 @router.get("/api/v1/system/capabilities")
@@ -61,10 +71,12 @@ def system_capabilities(
     face_cap = get_face_provider_capabilities()
     pdf_cap = get_pdf_backend_status()
     storage_status = secure_storage.status
+    rl_status = rate_limiter.status
 
     capabilities = [
-        {"name": "Authentication, RBAC & Session Revocation", "status": "IMPLEMENTED", "detail": f"4 roles (Administrator, Analyst, Reviewer, Auditor) · Password hashing: {password_hash_algorithm()}"},
-        {"name": "SHA-256 Hash-Linked Audit & Tamper Verification", "status": "IMPLEMENTED", "detail": "Chained SHA-256 events with sequence numbers, before/after state, and independent JSONL backup anchors"},
+        {"name": "Authentication, RBAC & Session Revocation", "status": "IMPLEMENTED", "detail": f"4 roles · Server-side idle timeout ({settings.session_idle_minutes}m default) · Password hashing: {password_hash_algorithm()}"},
+        {"name": "Shared Rate Limiting & Auth Throttling", "status": "IMPLEMENTED" if rl_status["shared"] else "LIMITED", "detail": f"Backend={rl_status['backend']}, shared={rl_status['shared']}, fail_closed={rl_status['fail_closed']}"},
+        {"name": "SHA-256 Hash-Linked Audit & Integrity Verification", "status": "IMPLEMENTED" if settings.external_audit_anchor_configured else "LIMITED", "detail": f"Tamper-evident hash-linked chain with backup anchors (NOT tamper-proof without external WORM storage); HMAC signing={'ON' if settings.audit_hmac_configured else 'OFF'}; external anchoring={'CONFIGURED' if settings.external_audit_anchor_configured else 'UNAVAILABLE'}"},
         {"name": "Document Quality Assessment & Duplicate Detection", "status": "IMPLEMENTED", "detail": "Sharpness, exposure, contrast, glare, skew + exact SHA-256 & perceptual dHash checks"},
         {"name": "Cross-Document Comparison Engine", "status": "IMPLEMENTED", "detail": "Distinguishes exact/fuzzy match, OCR extraction uncertainty, genuine contradiction, and unavailable fields"},
         {"name": "Evidence-Based Explainable Risk Engine", "status": "IMPLEMENTED", "detail": "Explicit INSUFFICIENT_EVIDENCE state; missing/unavailable services are never scored as fraud"},
@@ -83,6 +95,7 @@ def system_capabilities(
         "environment": settings.env,
         "version": settings.app_version,
         "storage": storage_status,
+        "rate_limit": rl_status,
         "ocr": ocr_cap,
         "face": face_cap,
         "pdf": pdf_cap,

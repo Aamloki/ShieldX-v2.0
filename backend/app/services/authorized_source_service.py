@@ -4,6 +4,7 @@ import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlencode
 
 from ..core.config import settings
 
@@ -13,13 +14,17 @@ except Exception:
     httpx = None
 
 
-# Explicit honest integration states
-STATUS_SUCCESS = "SUCCESS"
+# Explicit honest integration states (strictly distinguishing unavailable vs negative finding)
+STATUS_VERIFIED = "VERIFIED"
+STATUS_SUCCESS = "VERIFIED"  # Backwards-compatible alias for verified response
 STATUS_MISMATCH = "MISMATCH"
 STATUS_NOT_FOUND = "NOT_FOUND"
-STATUS_PENDING = "PENDING"
+STATUS_VERIFICATION_IN_PROGRESS = "VERIFICATION_IN_PROGRESS"
+STATUS_PENDING = STATUS_VERIFICATION_IN_PROGRESS  # Backwards-compatible alias
+STATUS_CONNECTION_FAILED = "CONNECTION_FAILED"
 STATUS_FAILED = "FAILED"
-STATUS_UNAVAILABLE = "UNAVAILABLE"
+STATUS_SOURCE_UNAVAILABLE = "SOURCE_UNAVAILABLE"
+STATUS_UNAVAILABLE = STATUS_SOURCE_UNAVAILABLE  # Backwards-compatible alias
 STATUS_NOT_CONFIGURED = "NOT_CONFIGURED"
 
 
@@ -97,6 +102,76 @@ class DigiLockerAdapter(SourceAdapter):
             missing.append("DIGILOCKER_API_BASE")
         return missing
 
+    def build_oauth_authorize_url(
+        self,
+        *,
+        state: str,
+        code_challenge: str,
+        scope: str = "openid",
+    ) -> str | None:
+        """Build official DigiLocker OAuth2/PKCE authorization URL when configured."""
+        if not (settings.digilocker_client_id and settings.digilocker_api_base and settings.digilocker_redirect_uri):
+            return None
+        params = urlencode({
+            "response_type": "code",
+            "client_id": settings.digilocker_client_id,
+            "redirect_uri": settings.digilocker_redirect_uri,
+            "state": state,
+            "code_challenge": code_challenge,
+            "code_challenge_method": "S256",
+            "scope": scope,
+        })
+        return f"{settings.digilocker_api_base.rstrip('/')}/public/oauth2/1/authorize?{params}"
+
+    def exchange_code_for_token(
+        self,
+        *,
+        code: str,
+        code_verifier: str,
+        timeout_seconds: float = 10.0,
+    ) -> dict[str, Any]:
+        """Exchange OAuth2 authorization code for an access token (never logs secrets)."""
+        if not self.is_configured() or not settings.digilocker_redirect_uri:
+            return {"status": STATUS_NOT_CONFIGURED, "access_token": None, "message": "DigiLocker OAuth2 credentials are incomplete."}
+        if httpx is None:
+            return {"status": STATUS_SOURCE_UNAVAILABLE, "access_token": None, "message": "HTTP client library (httpx) is not installed."}
+        token_url = f"{settings.digilocker_api_base.rstrip('/')}/public/oauth2/1/token"
+        try:
+            with httpx.Client(timeout=timeout_seconds) as client:
+                resp = client.post(
+                    token_url,
+                    data={
+                        "grant_type": "authorization_code",
+                        "code": code,
+                        "client_id": settings.digilocker_client_id,
+                        "client_secret": settings.digilocker_client_secret,
+                        "redirect_uri": settings.digilocker_redirect_uri,
+                        "code_verifier": code_verifier,
+                    },
+                )
+            if resp.status_code == 200:
+                payload = resp.json()
+                tok = payload.get("access_token")
+                if tok:
+                    return {
+                        "status": STATUS_VERIFIED,
+                        "access_token": tok,
+                        "expires_in": payload.get("expires_in"),
+                        "token_type": payload.get("token_type", "Bearer"),
+                    }
+            return {
+                "status": STATUS_FAILED,
+                "access_token": None,
+                "response_code": resp.status_code,
+                "message": f"DigiLocker token endpoint returned HTTP {resp.status_code}.",
+            }
+        except (httpx.TimeoutException, httpx.ConnectError, httpx.RequestError) as exc:
+            return {
+                "status": STATUS_CONNECTION_FAILED,
+                "access_token": None,
+                "message": f"DigiLocker token exchange connection failed: {type(exc).__name__}.",
+            }
+
     def verify(
         self,
         *,
@@ -105,6 +180,7 @@ class DigiLockerAdapter(SourceAdapter):
         name: str | None = None,
         dob: str | None = None,
         consent_token: str | None = None,
+        timeout_seconds: float = 10.0,
     ) -> AuthorizedSourceResult:
         if not self.is_configured():
             return AuthorizedSourceResult(
@@ -126,11 +202,11 @@ class DigiLockerAdapter(SourceAdapter):
         if not consent_token:
             return AuthorizedSourceResult(
                 provider=self.provider_name,
-                status=STATUS_PENDING,
+                status=STATUS_VERIFICATION_IN_PROGRESS,
                 verified=False,
                 reference=None,
                 message=(
-                    "Applicant DigiLocker OAuth2/PKCE consent token is required before querying issued documents."
+                    "Awaiting applicant DigiLocker OAuth2/PKCE consent token before querying issued documents."
                 ),
                 data={"document_type": document_type, "requires_oauth_consent": True},
             )
@@ -138,7 +214,7 @@ class DigiLockerAdapter(SourceAdapter):
         if httpx is None:
             return AuthorizedSourceResult(
                 provider=self.provider_name,
-                status=STATUS_UNAVAILABLE,
+                status=STATUS_SOURCE_UNAVAILABLE,
                 verified=False,
                 message="HTTP client library (httpx) is not installed.",
             )
@@ -146,7 +222,7 @@ class DigiLockerAdapter(SourceAdapter):
         start = time.monotonic()
         try:
             url = f"{settings.digilocker_api_base.rstrip('/')}/verify/document"
-            with httpx.Client(timeout=10.0) as client:
+            with httpx.Client(timeout=timeout_seconds) as client:
                 resp = client.post(
                     url,
                     headers={"Authorization": f"Bearer {consent_token}"},
@@ -163,7 +239,7 @@ class DigiLockerAdapter(SourceAdapter):
                 body = resp.json()
                 is_verified = bool(body.get("verified") is True and body.get("reference_id"))
                 status = (
-                    STATUS_SUCCESS
+                    STATUS_VERIFIED
                     if is_verified
                     else STATUS_MISMATCH
                     if body.get("mismatch")
@@ -190,22 +266,41 @@ class DigiLockerAdapter(SourceAdapter):
                     message="Document not found in applicant's DigiLocker issued documents.",
                 )
 
+            if resp.status_code in {429, 502, 503, 504} or resp.status_code >= 500:
+                return AuthorizedSourceResult(
+                    provider=self.provider_name,
+                    status=STATUS_SOURCE_UNAVAILABLE,
+                    verified=False,
+                    latency_ms=elapsed,
+                    response_code=resp.status_code,
+                    message=f"DigiLocker source temporarily unavailable (HTTP {resp.status_code}).",
+                )
+
             return AuthorizedSourceResult(
                 provider=self.provider_name,
                 status=STATUS_FAILED,
                 verified=False,
                 latency_ms=elapsed,
                 response_code=resp.status_code,
-                message=f"DigiLocker endpoint returned HTTP {resp.status_code}.",
+                message=f"DigiLocker endpoint rejected request (HTTP {resp.status_code}).",
+            )
+        except (httpx.TimeoutException, httpx.ConnectError, httpx.RequestError) as exc:
+            elapsed = int((time.monotonic() - start) * 1000)
+            return AuthorizedSourceResult(
+                provider=self.provider_name,
+                status=STATUS_CONNECTION_FAILED,
+                verified=False,
+                latency_ms=elapsed,
+                message=f"DigiLocker connection failed: {type(exc).__name__}.",
             )
         except Exception as exc:
             elapsed = int((time.monotonic() - start) * 1000)
             return AuthorizedSourceResult(
                 provider=self.provider_name,
-                status=STATUS_UNAVAILABLE,
+                status=STATUS_SOURCE_UNAVAILABLE,
                 verified=False,
                 latency_ms=elapsed,
-                message=f"DigiLocker service unreachable: {type(exc).__name__}.",
+                message=f"DigiLocker verification unavailable: {type(exc).__name__}.",
             )
 
 
