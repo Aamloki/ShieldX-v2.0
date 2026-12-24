@@ -405,7 +405,7 @@ def assess_risk(
     # ------------------------------------------------------------------
     src = authorized_source or {}
     src_status = str(src.get("status", "NOT_CONFIGURED")).upper()
-    if src_status == "SUCCESS" and src.get("verified") is True:
+    if src_status in {"SUCCESS", "VERIFIED"} and src.get("verified") is True:
         available_weight += 10
         factors.append({
             "factor_key": "authorized_source",

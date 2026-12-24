@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 from datetime import datetime, timezone
 from typing import Any
 
@@ -7,24 +8,32 @@ from sqlalchemy.orm import Session
 
 from .audit import AuditLog
 from .audit_service import (
+    _audit_backup_dir,
     _calculate_event_hash,
     _canonical_event_data,
+    get_external_anchor_status,
     normalize_timestamp_iso,
     read_latest_anchor,
+    verify_manifest_signature,
 )
 from .database import SessionLocal
 
 
 def verify_audit_chain_db(db: Session) -> dict[str, Any]:
     """
-    Verify integrity of the entire SHA-256 hash-linked audit trail:
-      1. Recompute every event hash from canonical payload (UTC normalized — fixes SQLite tz bug!).
+    Verify integrity of the SHA-256 hash-linked, tamper-evident audit trail:
+      1. Recompute every event hash from canonical payload (UTC normalized).
       2. Verify previous_hash link continuity across every consecutive row.
       3. Check monotonic sequence numbers to detect deleted/inserted rows.
-      4. Compare against latest independent backup anchor hash when present.
+      4. Compare against latest backup anchor hash, backup file SHA-256, and
+         optional HMAC-SHA256 manifest signature when AUDIT_HMAC_KEY is set.
+    Note: This detects modification, deletion, and link breaks, but is NOT
+    unconditionally tamper-proof against an attacker with full write access to
+    both the database and local anchor storage without external WORM storage.
     """
     rows = db.query(AuditLog).order_by(AuditLog.id.asc()).all()
     checked_at = datetime.now(timezone.utc).isoformat()
+    external_status = get_external_anchor_status()
 
     if not rows:
         anchor = read_latest_anchor()
@@ -34,16 +43,20 @@ def verify_audit_chain_db(db: Session) -> dict[str, Any]:
             "valid": not truncation_detected,
             "total_events": 0,
             "passed_events": 0,
+            "failed_count": 0,
             "failed_events": [],
             "anchor_check": {
                 "anchor_present": bool(anchor),
                 "passed": not truncation_detected,
+                "hmac_verified": None,
+                "backup_file_verified": None,
                 "message": (
                     f"CRITICAL: Audit table is empty, but backup anchor expected {anchor['event_count']} events!"
                     if truncation_detected
                     else "No audit events recorded yet."
                 ),
             },
+            "external_anchoring": external_status,
             "checked_at": checked_at,
         }
 
@@ -103,22 +116,41 @@ def verify_audit_chain_db(db: Session) -> dict[str, Any]:
         if row.sequence_no is not None:
             prev_seq = row.sequence_no
 
-    # Independent anchor backup verification (catches full truncation or head rewrite!)
+    # Independent anchor backup verification (catches full truncation, head rewrite, or altered backup file)
     anchor = read_latest_anchor()
     anchor_ok = True
-    anchor_msg = "No independent backup anchor created yet."
-    if anchor and anchor.get("head_event_id"):
-        target_id = anchor["head_event_id"]
-        target_hash = anchor["head_event_hash"]
-        matching = next((r for r in rows if r.event_id == target_id), None)
-        if matching is None:
+    hmac_verified: bool | None = None
+    backup_file_verified: bool | None = None
+    anchor_msg = "No backup anchor created yet."
+    if anchor:
+        sig_ok, sig_msg = verify_manifest_signature(anchor)
+        hmac_verified = sig_ok
+        if not sig_ok:
             anchor_ok = False
-            anchor_msg = f"TAMPER WARNING: Anchored event {target_id[:12]} from backup {anchor.get('backup_id')} is missing from database."
-        elif matching.event_hash != target_hash:
-            anchor_ok = False
-            anchor_msg = f"TAMPER WARNING: Anchored event {target_id[:12]} hash differs from backup {anchor.get('backup_id')}."
-        else:
-            anchor_msg = f"Anchor verified against backup {anchor.get('backup_id')} ({anchor.get('event_count')} events anchored)."
+            anchor_msg = sig_msg
+        elif anchor.get("backup_file") and anchor.get("backup_file_sha256"):
+            backup_path = _audit_backup_dir() / str(anchor["backup_file"])
+            if backup_path.exists():
+                actual_sha = hashlib.sha256(backup_path.read_bytes()).hexdigest()
+                backup_file_verified = actual_sha == anchor["backup_file_sha256"]
+                if not backup_file_verified:
+                    anchor_ok = False
+                    anchor_msg = f"TAMPER WARNING: Backup file {anchor['backup_file']} SHA-256 does not match manifest."
+        if anchor_ok and anchor.get("head_event_id"):
+            target_id = anchor["head_event_id"]
+            target_hash = anchor["head_event_hash"]
+            matching = next((r for r in rows if r.event_id == target_id), None)
+            if matching is None:
+                anchor_ok = False
+                anchor_msg = f"TAMPER WARNING: Anchored event {target_id[:12]} from backup {anchor.get('backup_id')} is missing from database."
+            elif matching.event_hash != target_hash:
+                anchor_ok = False
+                anchor_msg = f"TAMPER WARNING: Anchored event {target_id[:12]} hash differs from backup {anchor.get('backup_id')}."
+            else:
+                anchor_msg = (
+                    f"Anchor verified against backup {anchor.get('backup_id')} "
+                    f"({anchor.get('event_count')} events anchored)."
+                )
 
     valid = (len(failures) == 0) and anchor_ok
     return {
@@ -133,8 +165,11 @@ def verify_audit_chain_db(db: Session) -> dict[str, Any]:
         "anchor_check": {
             "anchor_present": bool(anchor),
             "passed": anchor_ok,
+            "hmac_verified": hmac_verified,
+            "backup_file_verified": backup_file_verified,
             "message": anchor_msg,
         },
+        "external_anchoring": external_status,
         "checked_at": checked_at,
     }
 

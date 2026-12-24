@@ -11,26 +11,53 @@ venv/
 !.env.example
 !.env.*.example
 
-# Local databases and journals
+# Local databases, dumps and journals
 *.db
 *.db-wal
 *.db-shm
+*.db-journal
 *.sqlite
 *.sqlite3
 *.sqlite-wal
 *.sqlite-shm
+*.sqlite-journal
+*.dump
+*.bak
+*.backup
+*.old
 
-# Runtime backups, uploaded documents and generated previews
+# Keys, certificates and credentials
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+secrets/
+
+# Runtime backups, audit exports, uploaded documents and generated previews
 backend/backups/
 backend/storage/
+backend/logs/
+backend/tmp/
 uploads/
 storage/
 previews/
+backups/
+logs/
+reports/
+private/
+tmp/
+temp/
+*.audit
+audit_backup_*.jsonl
+audit_backup_*.manifest.json
+latest_anchor.json
 
 # Logs and temporary files
 *.log
 *.tmp
-*.bak
+*.swp
+*.swo
 
 # Generated ML models
 backend/models/*.joblib

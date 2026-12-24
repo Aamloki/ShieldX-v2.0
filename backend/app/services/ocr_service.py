@@ -395,16 +395,22 @@ def extract_gender(text: str) -> str | None:
     return None
 
 
+_DATE_TOKEN = (
+    r"(?:\d{1,2}[/\-\.]\d{1,2}[/\-\.]\d{4}"
+    r"|\d{4}[/\-\.]\d{1,2}[/\-\.]\d{1,2}"
+    r"|\d{1,2}[\s\-]+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[\s\-,]+\d{4})"
+)
+
+
 def extract_date_of_birth(text: str) -> str | None:
     t = normalize_indic_digits(text)
     labeled = re.search(
-        r"(?:DOB|D\.O\.B\.?|Date\s*of\s*Birth|जन्म\s*तिथि|जन्म\s*तारीख)\s*[:\-]?\s*"
-        r"(\d{1,2}[/\-\.]\d{1,2}[/\-\.]\d{4}|\d{4}[/\-\.]\d{1,2}[/\-\.]\d{1,2})",
+        rf"(?:DOB|D\.O\.B\.?|Date\s*of\s*Birth|जन्म\s*तिथि|जन्म\s*तारीख)\s*[:\-]?\s*({_DATE_TOKEN})",
         t,
         re.IGNORECASE,
     )
     if labeled:
-        return labeled.group(1)
+        return labeled.group(1).strip()
     yob = re.search(r"(?:Year\s*of\s*Birth|YOB)\s*[:\-]?\s*((?:19|20)\d{2})", t, re.IGNORECASE)
     if yob:
         return yob.group(1)
@@ -418,15 +424,24 @@ def extract_date_of_birth(text: str) -> str | None:
     return None
 
 
-def extract_expiry_date(text: str) -> str | None:
+def extract_issue_date(text: str) -> str | None:
     t = normalize_indic_digits(text)
     m = re.search(
-        r"(?:valid\s*till|valid\s*upto|expiry|date\s*of\s*expiry|expires)\s*[:\-]?\s*"
-        r"(\d{1,2}[/\-\.]\d{1,2}[/\-\.]\d{4}|\d{4}[/\-\.]\d{1,2}[/\-\.]\d{1,2})",
+        rf"(?:date\s*of\s*issue|issue\s*date|issued\s*(?:on|date)|DOI)\s*[:\-]?\s*({_DATE_TOKEN})",
         t,
         re.IGNORECASE,
     )
-    return m.group(1) if m else None
+    return m.group(1).strip() if m else None
+
+
+def extract_expiry_date(text: str) -> str | None:
+    t = normalize_indic_digits(text)
+    m = re.search(
+        rf"(?:valid\s*till|valid\s*upto|expiry(?:\s*date)?|date\s*of\s*expiry|expires)\s*[:\-]?\s*({_DATE_TOKEN})",
+        t,
+        re.IGNORECASE,
+    )
+    return m.group(1).strip() if m else None
 
 
 def extract_address(lines: list[str]) -> str | None:
@@ -507,18 +522,23 @@ def compute_field_confidence(
         best_conf = fallback_avg
 
     if best_conf is None:
-        level = "UNKNOWN"
+        level = "UNAVAILABLE"
+        field_status = "EXTRACTED_NO_CONFIDENCE"
     elif best_conf >= 0.85:
         level = "HIGH"
+        field_status = "EXTRACTED"
     elif best_conf >= 0.65:
         level = "MEDIUM"
+        field_status = "EXTRACTED"
     else:
         level = "LOW"
+        field_status = "LOW_CONFIDENCE"
 
     return {
         "confidence": round(best_conf, 3) if best_conf is not None else None,
         "confidence_pct": round(best_conf * 100, 1) if best_conf is not None else None,
         "level": level,
+        "status": field_status,
         "box": best_box,
         "source_line": best_line,
     }
@@ -574,6 +594,10 @@ def extract_fields_from_text(
     dob = fields.get("date_of_birth") or extract_date_of_birth(normalized_text)
     if dob:
         fields["date_of_birth"] = dob
+
+    issue_dt = fields.get("issue_date") or extract_issue_date(normalized_text)
+    if issue_dt:
+        fields["issue_date"] = issue_dt
 
     expiry = fields.get("expiry_date") or extract_expiry_date(normalized_text)
     if expiry:

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from ..audit_service import create_audit_event
 from ..core.config import settings
 from ..core.privacy import mask_document_number, sanitize_filename
-from ..core.rate_limit import rate_limiter
+from ..core.rate_limit import RateLimitBackendUnavailable, rate_limiter
 from ..core.storage import secure_storage
 from ..database import get_db
 from ..models import (
@@ -130,10 +130,17 @@ async def verify_document(
 ):
     started_at = time.monotonic()
 
-    # Rate limit uploads
-    ok, retry = rate_limiter.check(
-        f"upload:user:{user.id}", settings.upload_rate_limit, settings.upload_rate_window_s
-    )
+    # Rate limit uploads (fail closed if shared backend is unavailable in production)
+    try:
+        ok, retry = rate_limiter.check(
+            f"upload:user:{user.id}", settings.upload_rate_limit, settings.upload_rate_window_s
+        )
+    except RateLimitBackendUnavailable:
+        raise HTTPException(
+            status_code=503,
+            detail="Rate-limiting service is temporarily unavailable. Please retry shortly.",
+            headers={"Retry-After": "30"},
+        )
     if not ok:
         raise HTTPException(
             status_code=429,

@@ -77,7 +77,28 @@ def predict_with_active_model(
     if model_version is None or model is None:
         return {
             "status": "unavailable",
+            "validation_status": "NONE_ACTIVE",
+            "advisory_only": True,
             "reason": "No validated ML model is currently active.",
+            "classification": None,
+            "confidence": None,
+        }
+
+    # Refuse to silently present an unvalidated model as a validated second opinion
+    has_validation = (
+        model_version.validation_f1 is not None
+        or model_version.macro_f1 is not None
+        or model_version.validation_accuracy is not None
+    )
+    if not has_validation:
+        return {
+            "status": "unavailable",
+            "validation_status": "UNVALIDATED_NOT_SERVED",
+            "advisory_only": True,
+            "model_version_id": model_version.id,
+            "version": model_version.version,
+            "algorithm": model_version.algorithm,
+            "reason": "Active model record lacks recorded validation metrics and will not be served.",
             "classification": None,
             "confidence": None,
         }
@@ -121,9 +142,17 @@ def predict_with_active_model(
 
     return {
         "status": "predicted",
+        "validation_status": "VALIDATED",
+        "advisory_only": True,
         "model_version_id": model_version.id,
         "version": model_version.version,
         "algorithm": model_version.algorithm,
+        "validation_metrics": {
+            "validation_f1": model_version.validation_f1,
+            "macro_f1": model_version.macro_f1,
+            "validation_accuracy": model_version.validation_accuracy,
+            "validation_samples": model_version.validation_samples,
+        },
         "classification": str(preds[0]),
         "confidence": conf,
         "probabilities": probs_map,

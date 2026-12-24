@@ -25,9 +25,9 @@
       return `<svg width="${size}" height="${size}" viewBox="0 0 44 44" fill="none" aria-hidden="true">
       <defs>
         <linearGradient id="sxBg${uid}" x1="4" y1="2" x2="40" y2="42" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stop-color="#355F85"/>
-          <stop offset="0.55" stop-color="#264561"/>
-          <stop offset="1" stop-color="#192D40"/>
+          <stop offset="0" stop-color="#3A6968"/>
+          <stop offset="0.55" stop-color="#294D50"/>
+          <stop offset="1" stop-color="#1C363A"/>
         </linearGradient>
         <linearGradient id="sxFacetL${uid}" x1="12" y1="10" x2="22" y2="34" gradientUnits="userSpaceOnUse">
           <stop offset="0" stop-color="#B9D0E6" stop-opacity="0.92"/>
@@ -101,21 +101,64 @@
   }
 
   function chartPalette() {
+    const categories = [
+      token('--sx-cat-blue', '#4B6588'),
+      token('--sx-cat-sage', '#6C9087'),
+      token('--sx-cat-forest', '#2B5752'),
+      token('--sx-cat-teal', '#3B7379'),
+      token('--sx-cat-lavender', '#746E94'),
+      token('--sx-cat-brass', '#A28550'),
+      token('--sx-cat-slate', '#56687A'),
+      token('--sx-cat-clay', '#8F6D5C'),
+    ];
     return {
-      forest: token('--veil-forest', '#2D5678'),
-      periwinkle: token('--sx-periwinkle', '#5B6EA6'),
-      sage: token('--veil-sage', '#8EA8A3'),
-      sageLight: token('--veil-sage-light', '#C6D7DD'),
-      surface: token('--veil-surface', '#D8E3EE'),
-      brass: token('--veil-brass', '#B0945E'),
-      safe: token('--sx-safe', '#286353'),
-      warn: token('--sx-warn', '#7A5D28'),
-      danger: token('--sx-danger', '#8A3940'),
-      info: token('--sx-info', '#2D5378'),
-      insufficient: token('--sx-neutral-status', '#4F4978'),
-      border: token('--veil-border', '#B4C5D6'),
-      muted: token('--veil-muted', '#455B70'),
+      forest: token('--veil-forest', '#2B5752'),
+      periwinkle: token('--sx-periwinkle', '#4B6588'),
+      sage: token('--veil-sage', '#89A59E'),
+      sageLight: token('--veil-sage-light', '#C6D7DA'),
+      surface: token('--veil-surface', '#D8E2E6'),
+      brass: token('--veil-brass', '#AA8F5B'),
+      teal: token('--sx-cat-teal', '#3B7379'),
+      lavender: token('--sx-cat-lavender', '#746E94'),
+      safe: token('--sx-safe', '#26604F'),
+      warn: token('--sx-warn', '#765B29'),
+      danger: token('--sx-danger', '#883A40'),
+      info: token('--sx-info', '#2D536B'),
+      insufficient: token('--sx-neutral-status', '#4D4D73'),
+      border: token('--veil-border', '#AFC1C8'),
+      muted: token('--veil-muted', '#425961'),
+      categories,
     };
+  }
+
+  const DOC_CATEGORY_COLOR_INDEX = {
+    'aadhaar card': 0,
+    'aadhaar': 0,
+    'pan card': 1,
+    'pan': 1,
+    'passport': 2,
+    "driver's license": 3,
+    'driving license': 3,
+    'voter id': 4,
+    'visa': 5,
+    'residence permit': 6,
+    'identity document': 6,
+    'unspecified': 7,
+  };
+
+  function docCategoryColor(category, palette = null, fallbackIdx = 0) {
+    const p = palette || chartPalette();
+    const list = p.categories || [p.periwinkle, p.sage, p.forest, p.teal, p.lavender, p.brass];
+    const key = String(category || '').trim().toLowerCase().replace(/\u2019/g, "'");
+    if (key in DOC_CATEGORY_COLOR_INDEX) {
+      return list[DOC_CATEGORY_COLOR_INDEX[key] % list.length];
+    }
+    if (key) {
+      let h = 0;
+      for (let i = 0; i < key.length; i += 1) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+      return list[h % list.length];
+    }
+    return list[fallbackIdx % list.length];
   }
 
   function badge(label, variant = 'neutral') {
@@ -172,7 +215,7 @@
     const pt = (a, rad) => [cx + rad * Math.cos(a), cy - rad * Math.sin(a)];
     const arc = (a0, a1) => {
       const [x0, y0] = pt(a0, r), [x1, y1] = pt(a1, r);
-      return `M ${x0.toFixed(1)} ${y0.toFixed(1)} A ${r.toFixed(1)} ${r.toFixed(1)} 0 0 0 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+      return `M ${x0.toFixed(1)} ${y0.toFixed(1)} A ${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
     };
     const isInsuff = classification === 'INSUFFICIENT_EVIDENCE';
     const segs = isInsuff
@@ -183,11 +226,11 @@
     const ang = Math.PI - (clamped / 100) * Math.PI;
     const [mx, my] = pt(ang, r);
     const valColor = isInsuff ? p.insufficient : classification === 'HIGH_RISK' ? p.danger : classification === 'REVIEW_REQUIRED' ? p.warn : p.safe;
-    const ink = token('--veil-ink', '#162433');
-    const surface = token('--veil-surface', '#D8E3EE');
+    const ink = token('--veil-ink', '#16252A');
+    const surface = token('--veil-surface', '#D8E2E6');
     return `<div style="display:flex;flex-direction:column;align-items:center">
       <svg viewBox="0 0 ${size} ${Math.round(size * 0.59)}" width="${size}" height="${Math.round(size * 0.59)}" role="img" aria-label="Risk assessment score ${isInsuff ? 'insufficient evidence' : clamped + ' out of 100'}">
-        <path d="${arc(Math.PI, 0)}" stroke="rgba(22,36,51,0.08)" stroke-width="15" fill="none" stroke-linecap="round"/>
+        <path d="${arc(Math.PI, 0)}" stroke="rgba(22,37,42,0.08)" stroke-width="15" fill="none" stroke-linecap="round"/>
         ${segs}
         ${isInsuff ? '' : `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="7.5" fill="${surface}" stroke="${ink}" stroke-width="2.6"/>`}
         <text x="${cx}" y="${(cy - 6).toFixed(1)}" text-anchor="middle" font-family="Manrope, Inter, sans-serif" font-size="30" font-weight="700" fill="${valColor}">${isInsuff ? '—' : clamped}</text>
@@ -232,11 +275,11 @@
 
   function statusVariant(st) {
     const k = String(st || '').toUpperCase();
-    if (['LOW_RISK', 'VERIFIED', 'CLEAR', 'MATCH', 'FUZZY_MATCH', 'SUCCESS', 'GOOD', 'ACTIVE', 'IMPLEMENTED', 'PASS', 'APPROVED', 'CONSISTENT'].includes(k)) return 'safe';
+    if (['LOW_RISK', 'VERIFIED', 'VALIDATED', 'CLEAR', 'MATCH', 'FUZZY_MATCH', 'SUCCESS', 'GOOD', 'ACTIVE', 'IMPLEMENTED', 'PASS', 'APPROVED', 'CONSISTENT'].includes(k)) return 'safe';
     if (['HIGH_RISK', 'REJECTED', 'FLAGGED', 'CONTRADICTION', 'MISMATCH', 'FAILED', 'DENIED', 'FAIL', 'UNUSABLE', 'REVOKED', 'HIGH'].includes(k)) return 'danger';
-    if (['REVIEW_REQUIRED', 'ESCALATED', 'CAUTION', 'UNCERTAIN', 'EXTRACTION_UNCERTAINTY', 'HEURISTIC_ONLY', 'LIMITED', 'MODERATE', 'DEMO', 'URGENT'].includes(k)) return 'warn';
+    if (['REVIEW_REQUIRED', 'ESCALATED', 'CAUTION', 'UNCERTAIN', 'EXTRACTION_UNCERTAINTY', 'HEURISTIC_ONLY', 'LIMITED', 'MODERATE', 'DEMO', 'URGENT', 'CONNECTION_FAILED'].includes(k)) return 'warn';
     if (['INSUFFICIENT_EVIDENCE', 'INSUFFICIENT_DATA', 'UNABLE_TO_DETERMINE'].includes(k)) return 'purple';
-    if (['FURTHER_VERIFICATION_REQUIRED', 'PLANNED', 'INFO'].includes(k)) return 'info';
+    if (['FURTHER_VERIFICATION_REQUIRED', 'VERIFICATION_IN_PROGRESS', 'PLANNED', 'INFO'].includes(k)) return 'info';
     if (['PENDING_REVIEW', 'PENDING', 'CANDIDATE'].includes(k)) return 'forest';
     return 'neutral';
   }
@@ -251,6 +294,7 @@
     icon,
     token,
     chartPalette,
+    docCategoryColor,
     badge,
     statusVariant,
     statusBadge,

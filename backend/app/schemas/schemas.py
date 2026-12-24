@@ -14,6 +14,7 @@ class LoginResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     expires_at: str
+    idle_timeout_minutes: Optional[int] = None
     user: dict[str, Any]
     permissions: dict[str, bool] = {}
 
@@ -61,6 +62,15 @@ class CaseAssignRequest(BaseModel):
 
 class CaseNoteRequest(BaseModel):
     note: str = Field(..., min_length=1, max_length=2000)
+
+
+class CaseFieldsUpdateRequest(BaseModel):
+    fields: dict[str, Any] = Field(default_factory=dict)
+    reason: str = Field(..., min_length=5, max_length=500)
+
+
+class CaseVerifySourceRequest(BaseModel):
+    consent_token: Optional[str] = Field(None, max_length=2048)
 
 
 class SavedViewCreateRequest(BaseModel):

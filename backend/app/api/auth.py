@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from ..audit_service import create_audit_event
 from ..core.config import settings
-from ..core.rate_limit import rate_limiter
+from ..core.rate_limit import RateLimitBackendUnavailable, rate_limiter
 from ..core.security import (
     create_access_token,
     generate_secure_token,
@@ -24,6 +24,7 @@ from ..rbac import (
     Role,
     get_client_ip,
     get_current_user,
+    get_effective_idle_minutes,
     permissions_matrix_payload,
     require_permission,
 )
@@ -40,6 +41,17 @@ from .serializers import get_system_settings
 router = APIRouter(tags=["Authentication & Accounts"])
 
 
+def _rl_check(key: str, limit: int, window_s: int) -> tuple[bool, int]:
+    try:
+        return rate_limiter.check(key, limit, window_s)
+    except RateLimitBackendUnavailable:
+        raise HTTPException(
+            status_code=503,
+            detail="Authentication rate-limiting service is temporarily unavailable. Please retry shortly.",
+            headers={"Retry-After": "30"},
+        )
+
+
 @router.post("/api/v1/auth/login", response_model=LoginResponse)
 def login(
     request: Request,
@@ -48,28 +60,30 @@ def login(
 ):
     ip = get_client_ip(request) or "unknown"
     username = credentials.username.strip()
+    user_key = username.lower()
 
-    # Rate limit by IP and username
-    ok_ip, retry_ip = rate_limiter.check(
-        f"login:ip:{ip}", settings.login_rate_limit * 3, settings.login_rate_window_s
-    )
-    ok_user, retry_u = rate_limiter.check(
-        f"login:user:{username.lower()}", settings.login_rate_limit, settings.login_rate_window_s
-    )
-    if not ok_ip or not ok_user:
-        retry = max(retry_ip, retry_u)
+    # Combined source-aware + pair-aware + soft global account throttling
+    # prevents brute-force without allowing a single IP to trivially lock out legitimate users.
+    ok_ip, retry_ip = _rl_check(f"login:ip:{ip}", settings.login_rate_limit * 3, settings.login_rate_window_s)
+    ok_pair, retry_p = _rl_check(f"login:pair:{ip}:{user_key}", settings.login_rate_limit, settings.login_rate_window_s)
+    ok_acct, retry_a = _rl_check(f"login:user:{user_key}", settings.login_rate_limit * 4, settings.login_rate_window_s)
+    if not ok_ip or not ok_pair or not ok_acct:
+        retry = max(retry_ip, retry_p, retry_a)
         raise HTTPException(
             status_code=429,
-            detail=f"Too many login attempts. Retry in {retry} seconds.",
+            detail=f"Too many authentication attempts. Retry in {retry} seconds.",
             headers={"Retry-After": str(retry)},
         )
 
-    user = db.query(User).filter(func.lower(User.username) == username.lower()).first()
+    user = db.query(User).filter(func.lower(User.username) == user_key).first()
     now_dt = datetime.now(timezone.utc)
 
+    # Check source-specific cooldown or hard account lock (return uniform 429 w/ Retry-After
+    # to avoid confirming whether an account exists while recording the real audit event).
     if user and user.locked_until:
         lock_end = ensure_utc(user.locked_until)
         if lock_end and lock_end > now_dt:
+            retry_s = max(1, int((lock_end - now_dt).total_seconds()))
             create_audit_event(
                 db,
                 action="AUTH_LOGIN_LOCKED",
@@ -80,18 +94,20 @@ def login(
                 ip_address=ip,
                 entity_type="user",
                 entity_id=str(user.id),
-                details="Login rejected because account is temporarily locked.",
+                details="Login rejected during temporary throttling cooldown.",
             )
             db.commit()
             raise HTTPException(
-                status_code=423,
-                detail="Account is temporarily locked due to repeated failed login attempts. Try again later.",
+                status_code=429,
+                detail="Too many authentication attempts. Please retry later.",
+                headers={"Retry-After": str(retry_s)},
             )
 
     if not user or not user.is_active or not verify_password(credentials.password, user.password_hash):
         if user:
             user.failed_login_attempts = (user.failed_login_attempts or 0) + 1
             if user.failed_login_attempts >= settings.max_failed_logins:
+                # Only trigger global cooldown at a higher threshold (pair throttling stops single-IP attacks first)
                 user.locked_until = now_dt + timedelta(minutes=settings.lockout_minutes)
         create_audit_event(
             db,
@@ -113,15 +129,14 @@ def login(
     user.locked_until = None
     user.last_login_at = now_dt
 
-    sys_cfg = get_system_settings(db)
-    ttl = int(sys_cfg.get("session_timeout_minutes") or settings.jwt_expire_minutes)
-    ttl = max(5, min(ttl, 480))
+    idle_minutes = get_effective_idle_minutes(db)
+    abs_minutes = max(idle_minutes, min(int(settings.session_max_hours) * 60, 480))
 
     token, jti, expires_at = create_access_token(
         user_id=user.id,
         username=user.username,
         role=user.role,
-        expires_minutes=ttl,
+        expires_minutes=abs_minutes,
     )
 
     session = UserSession(
@@ -156,6 +171,7 @@ def login(
         "access_token": token,
         "token_type": "bearer",
         "expires_at": expires_at.isoformat(),
+        "idle_timeout_minutes": idle_minutes,
         "user": {
             "id": user.id,
             "username": user.username,
@@ -205,6 +221,11 @@ def get_me(
     db: Session = Depends(get_db),
 ):
     record = db.query(User).filter(User.id == user.id).first()
+    sess = (
+        db.query(UserSession).filter(UserSession.jti == user.session_jti).first()
+        if user.session_jti
+        else None
+    )
     return {
         "user": {
             "id": user.id,
@@ -219,6 +240,8 @@ def get_me(
         "permissions": user.permissions,
         "role_matrix": permissions_matrix_payload(),
         "environment": settings.env,
+        "idle_timeout_minutes": get_effective_idle_minutes(db),
+        "session_expires_at": ensure_utc(sess.expires_at).isoformat() if sess and sess.expires_at else None,
     }
 
 
@@ -245,6 +268,7 @@ def list_my_sessions(
             "last_seen_at": ensure_utc(r.last_seen_at).isoformat() if r.last_seen_at else None,
             "expires_at": ensure_utc(r.expires_at).isoformat() if r.expires_at else None,
             "revoked": r.revoked_at is not None,
+            "revoked_reason": r.revoked_reason,
         }
         for r in rows
     ]
@@ -285,11 +309,16 @@ def request_password_reset(
     db: Session = Depends(get_db),
 ):
     ip = get_client_ip(request) or "unknown"
-    ok, retry = rate_limiter.check(f"pwreset:{ip}", 5, 300)
-    if not ok:
-        raise HTTPException(status_code=429, detail=f"Too many password reset requests. Retry in {retry}s.")
-
     ident = body.identifier.strip().lower()
+    ok_ip, retry_ip = _rl_check(f"pwreset:ip:{ip}", settings.pwreset_rate_limit, settings.pwreset_rate_window_s)
+    ok_id, retry_id = _rl_check(f"pwreset:id:{ident}", max(3, settings.pwreset_rate_limit), settings.pwreset_rate_window_s)
+    if not ok_ip or not ok_id:
+        retry = max(retry_ip, retry_id)
+        raise HTTPException(
+            status_code=429,
+            detail=f"Too many password reset requests. Retry in {retry} seconds.",
+            headers={"Retry-After": str(retry)},
+        )
     user = (
         db.query(User)
         .filter((func.lower(User.username) == ident) | (func.lower(User.email) == ident))
@@ -333,6 +362,18 @@ def confirm_password_reset(
     body: PasswordResetConfirmRequest,
     db: Session = Depends(get_db),
 ):
+    ip = get_client_ip(request) or "unknown"
+    tok_prefix = hash_token(body.token)[:12]
+    ok_ip, retry_ip = _rl_check(f"pwconfirm:ip:{ip}", settings.pwreset_rate_limit * 2, settings.pwreset_rate_window_s)
+    ok_tk, retry_tk = _rl_check(f"pwconfirm:tok:{tok_prefix}", settings.pwreset_rate_limit, settings.pwreset_rate_window_s)
+    if not ok_ip or not ok_tk:
+        retry = max(retry_ip, retry_tk)
+        raise HTTPException(
+            status_code=429,
+            detail=f"Too many password reset confirmation attempts. Retry in {retry} seconds.",
+            headers={"Retry-After": str(retry)},
+        )
+
     valid_pw, err = validate_password_strength(body.new_password)
     if not valid_pw:
         raise HTTPException(status_code=400, detail=err)
@@ -469,6 +510,11 @@ def update_user(
             raise HTTPException(status_code=400, detail=f"Invalid role. Allowed: {sorted(valid_roles)}")
         if target.id == admin.id and body.role != Role.ADMINISTRATOR.value:
             raise HTTPException(status_code=400, detail="Administrators cannot remove their own Administrator role.")
+        if body.role != target.role:
+            now_dt = datetime.now(timezone.utc)
+            db.query(UserSession).filter(UserSession.user_id == target.id, UserSession.revoked_at.is_(None)).update(
+                {"revoked_at": now_dt, "revoked_reason": "role_changed"}
+            )
         target.role = body.role
 
     if body.name is not None:
@@ -489,6 +535,10 @@ def update_user(
         if not ok:
             raise HTTPException(status_code=400, detail=err)
         target.password_hash = hash_password(body.password)
+        now_dt = datetime.now(timezone.utc)
+        db.query(UserSession).filter(UserSession.user_id == target.id, UserSession.revoked_at.is_(None)).update(
+            {"revoked_at": now_dt, "revoked_reason": "admin_password_reset"}
+        )
 
     after = {"name": target.name, "email": target.email, "role": target.role, "is_active": target.is_active}
     create_audit_event(

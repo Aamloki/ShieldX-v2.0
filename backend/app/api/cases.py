@@ -5,6 +5,7 @@ import io
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from fastapi.responses import StreamingResponse
@@ -13,12 +14,13 @@ from sqlalchemy.orm import Session
 
 from ..audit import AuditLog
 from ..audit_service import create_audit_event
-from ..core.privacy import sanitize_filename
+from ..core.privacy import mask_document_number, sanitize_filename
 from ..core.storage import secure_storage
 from ..database import get_db
 from ..models import (
     CaseDecision,
     CaseDocument,
+    IntegrationLog,
     LearningSample,
     SavedView,
     Screening,
@@ -29,10 +31,13 @@ from ..rbac import AuthenticatedUser, Role, check_case_access, require_permissio
 from ..schemas.schemas import (
     CaseAssignRequest,
     CaseDecisionRequest,
+    CaseFieldsUpdateRequest,
     CaseNoteRequest,
     CasePriorityRequest,
+    CaseVerifySourceRequest,
     SavedViewCreateRequest,
 )
+from ..services.authorized_source_service import authorized_source_service
 from ..services.report_service import generate_case_html_report, generate_case_pdf_bytes
 from ..utils.file_utils import allowed_file, read_upload_bytes, verify_magic_bytes
 from .serializers import (
@@ -587,6 +592,199 @@ def add_case_note(
     )
     db.commit()
     return {"message": "Note added.", "audit_event_id": ev.event_id}
+
+
+ALLOWED_EDITABLE_FIELDS = {
+    "name",
+    "father_name",
+    "date_of_birth",
+    "gender",
+    "document_number",
+    "aadhaar_number",
+    "pan_number",
+    "passport_number",
+    "voter_id_number",
+    "dl_number",
+    "issue_date",
+    "expiry_date",
+    "address",
+    "pin_code",
+    "nationality",
+}
+
+_SENSITIVE_FIELD_KEYS = {
+    "document_number",
+    "aadhaar_number",
+    "pan_number",
+    "passport_number",
+    "voter_id_number",
+    "dl_number",
+}
+
+
+@router.patch("/api/v1/cases/{request_id}/fields")
+def correct_case_extracted_fields(
+    request_id: str,
+    body: CaseFieldsUpdateRequest,
+    db: Session = Depends(get_db),
+    user: AuthenticatedUser = Depends(require_permission("review")),
+):
+    """Allow authorized Reviewers/Administrators to correct extracted OCR fields with audit logging."""
+    screening = db.query(Screening).filter(Screening.request_id == request_id).first()
+    if not screening:
+        raise HTTPException(status_code=404, detail="Case not found.")
+    check_case_access(user, screening, write=True)
+
+    reason = (body.reason or "").strip()
+    if len(reason) < 5:
+        raise HTTPException(status_code=400, detail="A brief reason (at least 5 characters) is required to correct extracted fields.")
+
+    clean_updates = {
+        k: (str(v).strip() if v is not None else None)
+        for k, v in (body.fields or {}).items()
+        if k in ALLOWED_EDITABLE_FIELDS
+    }
+    if not clean_updates:
+        raise HTTPException(status_code=400, detail="No editable extracted fields provided.")
+
+    extracted = dict(screening.extracted_fields or {})
+    conf_map = dict(screening.field_confidences or {})
+    before_audit: dict[str, Any] = {}
+    after_audit: dict[str, Any] = {}
+    now_iso = datetime.now(timezone.utc).isoformat()
+    changed_keys: list[str] = []
+
+    for k, new_val in clean_updates.items():
+        old_val = extracted.get(k)
+        if old_val == new_val:
+            continue
+        changed_keys.append(k)
+        before_audit[k] = mask_document_number(str(old_val), screening.document_type) if (old_val and k in _SENSITIVE_FIELD_KEYS) else old_val
+        after_audit[k] = mask_document_number(str(new_val), screening.document_type) if (new_val and k in _SENSITIVE_FIELD_KEYS) else new_val
+        extracted[k] = new_val
+        conf_map[k] = {
+            "confidence": None,
+            "confidence_pct": None,
+            "level": "MANUAL",
+            "status": "MANUAL_CORRECTION",
+            "source": "reviewer_correction",
+            "corrected_by": user.username,
+            "corrected_at": now_iso,
+            "reason": reason[:200],
+            "box": None,
+            "source_line": None,
+        }
+
+    if not changed_keys:
+        return {"message": "No field values changed.", "request_id": request_id, "changed_fields": []}
+
+    screening.extracted_fields = extracted
+    screening.field_confidences = conf_map
+    if "name" in clean_updates and clean_updates["name"]:
+        screening.applicant_name = clean_updates["name"]
+    if "date_of_birth" in clean_updates and clean_updates["date_of_birth"]:
+        screening.applicant_dob = clean_updates["date_of_birth"]
+    if "document_number" in clean_updates and clean_updates["document_number"]:
+        screening.applicant_id_number_masked = mask_document_number(clean_updates["document_number"], screening.document_type)
+
+    ev = create_audit_event(
+        db,
+        action="CASE_FIELDS_CORRECTED",
+        result="SUCCESS",
+        request_id=request_id,
+        actor_id=str(user.id),
+        actor_username=user.username,
+        actor_role=user.role.value,
+        ip_address=user.ip_address,
+        entity_type="case_fields",
+        entity_id=request_id,
+        before_state=before_audit,
+        after_state=after_audit,
+        details=f"fields={','.join(changed_keys)};reason={reason[:250]}",
+    )
+
+    db.add(
+        CaseDecision(
+            screening_id=screening.id,
+            decision_type="NOTE",
+            previous_status=screening.case_status,
+            new_status=screening.case_status,
+            ai_classification_at_time=screening.classification,
+            ai_risk_score_at_time=screening.risk_score,
+            is_override=False,
+            justification=f"Corrected extracted field(s) ({', '.join(changed_keys)}): {reason}",
+            evidence_refs=[f"fields:{','.join(changed_keys)}"],
+            actor_user_id=user.id,
+            actor_name=user.name,
+            actor_role=user.role.value,
+            audit_event_id=ev.event_id,
+        )
+    )
+    db.commit()
+    return {
+        "message": f"Updated {len(changed_keys)} field(s) with audit log.",
+        "request_id": request_id,
+        "changed_fields": changed_keys,
+        "audit_event_id": ev.event_id,
+    }
+
+
+@router.post("/api/v1/cases/{request_id}/verify-source")
+def recheck_authorized_source(
+    request_id: str,
+    body: CaseVerifySourceRequest,
+    db: Session = Depends(get_db),
+    user: AuthenticatedUser = Depends(require_permission("review")),
+):
+    """Trigger an authorized-source (DigiLocker) verification check for an existing case."""
+    screening = db.query(Screening).filter(Screening.request_id == request_id).first()
+    if not screening:
+        raise HTTPException(status_code=404, detail="Case not found.")
+    check_case_access(user, screening, write=True)
+
+    extracted = screening.extracted_fields or {}
+    doc_num = (
+        extracted.get("document_number")
+        or extracted.get("aadhaar_number")
+        or extracted.get("pan_number")
+        or extracted.get("passport_number")
+        or extracted.get("dl_number")
+    )
+    result = authorized_source_service.verify_document(
+        document_type=screening.document_type,
+        document_number=doc_num,
+        name=extracted.get("name") or screening.applicant_name,
+        dob=extracted.get("date_of_birth") or screening.applicant_dob,
+        consent_token=body.consent_token,
+    )
+
+    screening.authorized_source_data = result
+    db.add(
+        IntegrationLog(
+            provider=result.get("provider", "DigiLocker"),
+            request_id=request_id,
+            status=result.get("status", "UNKNOWN"),
+            reference_id=result.get("reference"),
+            response_code=result.get("response_code"),
+            latency_ms=result.get("latency_ms"),
+            message=result.get("message"),
+        )
+    )
+    ev = create_audit_event(
+        db,
+        action="AUTHORIZED_SOURCE_CHECKED",
+        result=str(result.get("status", "UNKNOWN")),
+        request_id=request_id,
+        actor_id=str(user.id),
+        actor_username=user.username,
+        actor_role=user.role.value,
+        ip_address=user.ip_address,
+        entity_type="authorized_source",
+        entity_id=request_id,
+        details=f"provider={result.get('provider')};verified={result.get('verified')};status={result.get('status')}",
+    )
+    db.commit()
+    return {"request_id": request_id, "authorized_source": result, "audit_event_id": ev.event_id}
 
 
 @router.patch("/api/v1/cases/{request_id}/priority")

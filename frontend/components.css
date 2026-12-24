@@ -92,7 +92,7 @@
 
 /* ---------------- Stat / KPI Card ---------------- */
 .sx-stat {
-  background: linear-gradient(180deg, #DDE7F1 0%, #D2DEE9 100%);
+  background: linear-gradient(180deg, #DEE8EB 0%, #D2DEE2 100%);
   border: 1px solid var(--veil-border);
   border-radius: var(--sx-r-lg);
   padding: var(--sx-sp-4) var(--sx-sp-5);
@@ -108,14 +108,14 @@
   inset: 0 0 auto 0;
   height: 3px;
   background: var(--sx-stat-accent, var(--sx-grad-primary));
-  opacity: 0.88;
+  opacity: 0.86;
 }
 .sx-stat[data-clickable="true"] { cursor: pointer; }
 .sx-stat[data-clickable="true"]:hover {
   transform: translateY(-2px);
   border-color: var(--veil-border-strong);
   box-shadow: var(--sx-sh-md);
-  background: linear-gradient(180deg, #E2EBF4 0%, #D6E2EE 100%);
+  background: linear-gradient(180deg, #E3ECEF 0%, #D7E2E6 100%);
 }
 .sx-stat-label { font-size: var(--sx-fs-micro); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--veil-muted); }
 .sx-stat-meta { font-size: 10.6px; color: var(--veil-faint); margin-top: 2px; }
@@ -163,13 +163,13 @@
 }
 
 .sx-btn-secondary {
-  background: linear-gradient(180deg, #D5E1EC 0%, #C9D7E5 100%);
+  background: linear-gradient(180deg, #D5E1E5 0%, #C8D6DA 100%);
   border-color: var(--veil-border-strong);
   color: var(--veil-ink);
   box-shadow: var(--sx-sh-xs);
 }
 .sx-btn-secondary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #CBD9E7 0%, #BDD0E2 100%);
+  background: linear-gradient(180deg, #C9D8DC 0%, #BCCDCE 100%);
   border-color: var(--veil-forest);
   color: var(--veil-forest-deep);
 }
@@ -252,7 +252,7 @@
   padding: 6px 11px;
   border-radius: 7px;
   border: 1px solid var(--veil-border-strong);
-  background: linear-gradient(180deg, #D5E1EC 0%, #C4D4E4 100%);
+  background: linear-gradient(180deg, #D5E1E5 0%, #C5D4D9 100%);
   color: var(--veil-ink);
   font-family: var(--sx-font-sans);
   font-size: var(--sx-fs-xs);
@@ -261,7 +261,7 @@
   transition: background var(--sx-tr-fast), border-color var(--sx-tr-fast);
 }
 .sx-input[type="file"]::file-selector-button:hover {
-  background: linear-gradient(180deg, #C9D8E6 0%, #B8CBE0 100%);
+  background: linear-gradient(180deg, #C9D8DC 0%, #B9CBD0 100%);
   border-color: var(--veil-forest);
 }
 .sx-help { font-size: 11.2px; color: var(--veil-muted); }
@@ -323,7 +323,7 @@
   text-transform: uppercase;
   letter-spacing: 0.055em;
   color: var(--veil-ink-soft);
-  background: linear-gradient(180deg, #C7D6E6 0%, #BCCCE0 100%);
+  background: linear-gradient(180deg, #C5D5DA 0%, #B9CBD1 100%);
   border-bottom: 1px solid var(--veil-border-strong);
   white-space: nowrap;
 }
@@ -468,7 +468,7 @@
 .sx-skeleton {
   height: 14px;
   border-radius: 6px;
-  background: linear-gradient(90deg, #C7D5E4 25%, #DCE6F0 50%, #C7D5E4 75%);
+  background: linear-gradient(90deg, #C5D4D9 0%, #DAE5E8 50%, #C5D4D9 100%);
   background-size: 440px 100%;
   animation: sx-shimmer 1.35s ease-in-out infinite;
 }

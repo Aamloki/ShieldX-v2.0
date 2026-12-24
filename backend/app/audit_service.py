@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import threading
 from datetime import datetime, timezone
@@ -157,10 +158,69 @@ def _audit_backup_dir() -> Path:
     return d
 
 
+def _separate_anchor_dir() -> Path | None:
+    if settings.audit_anchor_dir is None:
+        return None
+    d = settings.audit_anchor_dir
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _manifest_signing_payload(manifest: dict[str, Any]) -> bytes:
+    unsigned = {k: v for k, v in manifest.items() if k not in {"hmac_sha256", "hmac_signed"}}
+    return json.dumps(unsigned, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str).encode("utf-8")
+
+
+def sign_manifest(manifest: dict[str, Any]) -> str | None:
+    """Compute HMAC-SHA256 signature using the separate AUDIT_HMAC_KEY secret if configured."""
+    if not settings.audit_hmac_key:
+        return None
+    return hmac.new(
+        settings.audit_hmac_key.encode("utf-8"),
+        _manifest_signing_payload(manifest),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def verify_manifest_signature(manifest: dict[str, Any]) -> tuple[bool, str]:
+    sig = manifest.get("hmac_sha256")
+    if not settings.audit_hmac_key:
+        if sig:
+            return True, "Manifest contains HMAC signature, but AUDIT_HMAC_KEY is not configured in this environment to verify it."
+        return True, "HMAC manifest signing is not configured (set AUDIT_HMAC_KEY for separate-secret signing)."
+    if not sig:
+        return False, "TAMPER WARNING: AUDIT_HMAC_KEY is configured, but anchor manifest is unsigned."
+    expected = sign_manifest(manifest)
+    if not expected or not hmac.compare_digest(expected, str(sig)):
+        return False, "TAMPER WARNING: Anchor manifest HMAC-SHA256 signature is invalid."
+    return True, "Anchor manifest HMAC-SHA256 signature verified."
+
+
+def get_external_anchor_status() -> dict[str, Any]:
+    """Return strictly truthful status of independent / external audit anchoring."""
+    ext_url = settings.audit_external_anchor_url
+    sep_dir = settings.audit_anchor_dir
+    return {
+        "hmac_signing_configured": settings.audit_hmac_configured,
+        "separate_anchor_dir_configured": bool(sep_dir),
+        "separate_anchor_dir": str(sep_dir) if sep_dir else None,
+        "external_anchoring_configured": bool(ext_url),
+        "external_anchoring_status": "CONFIGURED_NOT_AUTO_PUSHED" if ext_url else "UNAVAILABLE",
+        "message": (
+            "External anchor endpoint is configured; automated remote push requires an external worker/integration."
+            if ext_url
+            else "External immutable audit anchoring is UNAVAILABLE (AUDIT_EXTERNAL_ANCHOR_URL is not configured). "
+            "Local JSONL backup anchors detect accidental/partial edits but cannot defeat an attacker with full "
+            "write access to both the database and local anchor directory."
+        ),
+    }
+
+
 def create_audit_backup(db: Session) -> dict[str, Any]:
     """
-    Write an independent, checksummed JSONL snapshot of the entire audit chain
-    plus a manifest file storing the anchor head hash for tamper/truncation detection.
+    Write a checksummed JSONL snapshot of the entire audit chain plus a manifest
+    storing the anchor head hash (and optional HMAC-SHA256 signature when
+    AUDIT_HMAC_KEY is configured) for tamper-evident verification.
     """
     rows = db.query(AuditLog).order_by(AuditLog.id.asc()).all()
     backup_dir = _audit_backup_dir()
@@ -198,7 +258,7 @@ def create_audit_backup(db: Session) -> dict[str, Any]:
     file_sha256 = hashlib.sha256(content).hexdigest()
 
     head_event = rows[-1] if rows else None
-    manifest = {
+    manifest: dict[str, Any] = {
         "backup_id": stamp,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "event_count": len(rows),
@@ -207,12 +267,26 @@ def create_audit_backup(db: Session) -> dict[str, Any]:
         "head_event_hash": head_event.event_hash if head_event else None,
         "backup_file": data_file.name,
         "backup_file_sha256": file_sha256,
+        "hmac_signed": False,
     }
-    manifest_file.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    sig = sign_manifest(manifest)
+    if sig:
+        manifest["hmac_signed"] = True
+        manifest["hmac_sha256"] = sig
 
-    # Update rolling latest anchor
+    manifest_text = json.dumps(manifest, indent=2)
+    manifest_file.write_text(manifest_text, encoding="utf-8")
+
+    # Update rolling latest anchor in backup dir
     latest_anchor = backup_dir / "latest_anchor.json"
-    latest_anchor.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    latest_anchor.write_text(manifest_text, encoding="utf-8")
+
+    # Mirror anchor manifest to separate AUDIT_ANCHOR_DIR if configured
+    sep_dir = _separate_anchor_dir()
+    if sep_dir is not None:
+        (sep_dir / manifest_file.name).write_text(manifest_text, encoding="utf-8")
+        (sep_dir / "latest_anchor.json").write_text(manifest_text, encoding="utf-8")
+
     return manifest
 
 
@@ -228,10 +302,17 @@ def list_audit_backups() -> list[dict[str, Any]]:
 
 
 def read_latest_anchor() -> dict[str, Any] | None:
-    anchor_file = _audit_backup_dir() / "latest_anchor.json"
-    if not anchor_file.exists():
-        return None
-    try:
-        return json.loads(anchor_file.read_text(encoding="utf-8"))
-    except Exception:
-        return None
+    sep_dir = _separate_anchor_dir()
+    candidates = []
+    if sep_dir is not None:
+        candidates.append(sep_dir / "latest_anchor.json")
+    candidates.append(_audit_backup_dir() / "latest_anchor.json")
+
+    for anchor_file in candidates:
+        if not anchor_file.exists():
+            continue
+        try:
+            return json.loads(anchor_file.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+    return None

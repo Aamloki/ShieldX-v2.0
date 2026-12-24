@@ -7,7 +7,7 @@
   'use strict';
 
   const UI = window.ShieldXUI;
-  const { esc, humanize, icon, badge, statusBadge, alert, emptyState, skeletonRows, copyChip, tooltip, statCard, riskGauge, confirmModal, chartPalette } = UI;
+  const { esc, humanize, icon, badge, statusBadge, alert, emptyState, skeletonRows, copyChip, tooltip, statCard, riskGauge, confirmModal, chartPalette, docCategoryColor } = UI;
 
   const DOC_TYPES = ['Aadhaar Card', 'PAN Card', 'Passport', 'Voter ID', 'Driver’s License', 'Visa', 'Residence Permit'];
   const OCR_LANGUAGES = [
@@ -24,13 +24,8 @@
     ['ori+eng', 'Odia + English (ଓଡ଼ିଆ)'],
   ];
 
-  // Quick-fill credentials displayed ONLY when backend reports non-production
-  const NON_PROD_DEMO_ACCOUNTS = [
-    { role: 'Administrator', u: 'admin', p: 'Admin1234!' },
-    { role: 'Analyst', u: 'analyst', p: 'Analyst1234!' },
-    { role: 'Reviewer', u: 'reviewer', p: 'Reviewer1234!' },
-    { role: 'Auditor', u: 'auditor', p: 'Auditor1234!' },
-  ];
+  // Demo account quick-fill hints come strictly from backend /public-info in non-production.
+  // No passwords are ever embedded in client-side source code.
 
   const state = {
     publicInfo: { environment: 'development', is_demo: false, version: '2.0.0' },
@@ -79,6 +74,7 @@
     auditData: null,
     auditVerifyReport: null,
     auditBackups: [],
+    auditAnchorStatus: null,
 
     // ML Governance
     mlData: null,
@@ -167,10 +163,12 @@
     if (state.token) headers.set('Authorization', `Bearer ${state.token}`);
     const resp = await fetch(url, { ...options, headers });
     if (resp.status === 401 && !url.includes('/auth/login')) {
-      forceClearSession();
-      toast('Session expired or revoked. Please sign in again.', 'warn');
+      const errData = await resp.clone().json().catch(() => ({}));
+      const msg = errData.detail || 'Session expired or revoked. Please sign in again.';
+      forceClearSession(true, msg);
+      toast(msg, 'warn');
       render();
-      throw new Error('Authentication required');
+      throw new Error(msg);
     }
     return resp;
   }
@@ -180,14 +178,34 @@
     if (!resp.ok) throw new Error(data.detail || `Request failed (${resp.status})`);
     return data;
   }
-  function forceClearSession() {
+  function forceClearSession(broadcast = true, reason = '') {
     state.token = null;
     state.user = null;
     state.permissions = {};
     localStorage.removeItem('shieldx_access_token');
+    if (broadcast) {
+      try {
+        localStorage.setItem('shieldx_logout_event', JSON.stringify({ ts: Date.now(), reason: reason || '' }));
+      } catch (_) {}
+    }
     clearBlobUrls();
     destroyCharts();
   }
+  // Cross-tab logout & session expiration sync
+  window.addEventListener('storage', (e) => {
+    if ((e.key === 'shieldx_logout_event' || (e.key === 'shieldx_access_token' && !e.newValue)) && state.token) {
+      let reason = 'You were signed out in another tab.';
+      if (e.key === 'shieldx_logout_event' && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          if (parsed && parsed.reason) reason = parsed.reason;
+        } catch (_) {}
+      }
+      forceClearSession(false);
+      toast(reason, 'warn');
+      render();
+    }
+  });
   async function downloadAuthenticatedFile(url, fallbackName) {
     try {
       const resp = await apiFetch(url);
@@ -281,7 +299,7 @@
   async function loadNotifications() {
     if (!state.token) return;
     try {
-      state.notifications = await apiJson('/api/v1/notifications');
+      state.notifications = await apiJson('/api/v1/notifications', { headers: { 'X-Background-Poll': '1' } });
       const dot = document.getElementById('notifCountBadge');
       if (dot) {
         dot.textContent = state.notifications.unread_count;
@@ -380,7 +398,8 @@
     try {
       const d = await apiJson('/api/v1/audit/backups');
       state.auditBackups = d.backups || [];
-    } catch (_) { state.auditBackups = []; }
+      state.auditAnchorStatus = d.external_anchoring || null;
+    } catch (_) { state.auditBackups = []; state.auditAnchorStatus = null; }
   }
 
   async function loadActiveDocPreview() {
@@ -625,10 +644,10 @@
           <div class="text-right mt-8">
             <button type="button" class="sx-btn sx-btn-ghost sx-btn-xs" data-action="open-pw-reset">${icon('key', 12)} Forgot password?</button>
           </div>
-          ${isNonProd ? `<div style="border-top:1px solid var(--veil-border);margin-top:18px;padding-top:14px;">
-            <div class="text-xs text-muted"><strong>${esc(state.publicInfo.environment.toUpperCase())} quick-fill</strong> (hidden in production):</div>
+          ${isNonProd && (state.publicInfo.demo_accounts_hint || []).length ? `<div style="border-top:1px solid var(--veil-border);margin-top:18px;padding-top:14px;">
+            <div class="text-xs text-muted"><strong>${esc(state.publicInfo.environment.toUpperCase())} accounts</strong> (never shown in production; enter password manually):</div>
             <div class="demo-creds">
-              ${NON_PROD_DEMO_ACCOUNTS.map((a) => `<button type="button" class="demo-cred-btn" data-quick-user="${a.u}" data-quick-pass="${a.p}"><strong>${a.role}</strong><span>${a.u}</span></button>`).join('')}
+              ${(state.publicInfo.demo_accounts_hint || []).map((a) => `<button type="button" class="demo-cred-btn" data-quick-user="${esc(a.username)}"><strong>${esc(a.role)}</strong><span>${esc(a.username)}</span></button>`).join('')}
             </div>
           </div>` : ''}
         </div>
@@ -792,13 +811,22 @@
     }
     const dtEl = document.getElementById('chartDashDocType');
     if (dtEl && d.document_type_distribution.length) {
+      const dtLabels = d.document_type_distribution.map((x) => x.type);
+      const dtColors = dtLabels.map((lbl, idx) => docCategoryColor(lbl, p, idx));
       state.charts.docType = new Chart(dtEl, {
         type: 'bar',
         data: {
-          labels: d.document_type_distribution.map((x) => x.type),
-          datasets: [{ label: 'Cases', data: d.document_type_distribution.map((x) => x.count), backgroundColor: p.periwinkle, borderRadius: 5 }],
+          labels: dtLabels,
+          datasets: [{
+            label: 'Cases',
+            data: d.document_type_distribution.map((x) => x.count),
+            backgroundColor: dtColors,
+            borderColor: p.surface,
+            borderWidth: 1,
+            borderRadius: 5,
+          }],
         },
-        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0, color: p.muted }, grid: { color: p.border } }, y: { grid: { display: false }, ticks: { color: p.muted } } } },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ` ${ctx.parsed.x} case${ctx.parsed.x === 1 ? '' : 's'}` } } }, scales: { x: { beginAtZero: true, ticks: { precision: 0, color: p.muted }, grid: { color: p.border } }, y: { grid: { display: false }, ticks: { color: p.muted } } } },
       });
     }
     const outEl = document.getElementById('chartDashOutcomes');
@@ -981,9 +1009,13 @@
     if (!entries.length) return emptyState('No structured fields extracted (OCR unavailable or unreadable scan). Missing extraction is not treated as fraud.', { iconName: 'fileText' });
     return `<div class="kv-list">` + entries.map(([k, v]) => {
       const m = (confMap || {})[k] || {};
-      const pct = m.confidence_pct != null ? `${m.confidence_pct}%` : 'N/A';
-      const vnt = m.level === 'HIGH' ? 'safe' : m.level === 'MEDIUM' ? 'warn' : m.level === 'LOW' ? 'danger' : 'neutral';
-      return `<div class="kv-item"><span class="k">${esc(humanize(k))}</span><span class="v sx-cluster">${esc(v)} ${tooltip(`OCR confidence level: ${m.level || 'UNKNOWN'}`, badge(pct, vnt))}</span></div>`;
+      const isManual = m.level === 'MANUAL' || m.source === 'reviewer_correction';
+      const labelTxt = isManual ? 'Manual' : (m.confidence_pct != null ? `${m.confidence_pct}%` : 'N/A');
+      const vnt = isManual ? 'info' : m.level === 'HIGH' ? 'safe' : m.level === 'MEDIUM' ? 'warn' : m.level === 'LOW' ? 'danger' : 'neutral';
+      const tipTxt = isManual
+        ? `Manually corrected by ${m.corrected_by || 'reviewer'}`
+        : `OCR confidence level: ${m.level || 'UNAVAILABLE'}${m.status ? ' · ' + m.status : ''}`;
+      return `<div class="kv-item"><span class="k">${esc(humanize(k))}</span><span class="v sx-cluster">${esc(v)} ${tooltip(tipTxt, badge(labelTxt, vnt))}</span></div>`;
     }).join('') + `</div>`;
   }
 
@@ -1146,8 +1178,13 @@
         </div>
 
         <div class="sx-card sx-card-pad">
-          <div class="sx-h2">Extracted OCR Information</div>
-          <div class="sx-subtitle mb-12">Engine: ${esc(c.ocr_engine || 'unavailable')} · Language: ${esc(c.ocr_language || 'eng')} · Avg confidence: ${c.ocr_confidence != null ? (c.ocr_confidence * 100).toFixed(1) + '%' : 'N/A'}</div>
+          <div class="sx-between mb-8">
+            <div>
+              <div class="sx-h2">Extracted OCR Information</div>
+              <div class="sx-subtitle" style="margin:0">Engine: ${esc(c.ocr_engine || 'unavailable')} · Language: ${esc(c.ocr_language || 'eng')} · Avg confidence: ${c.ocr_confidence != null ? (c.ocr_confidence * 100).toFixed(1) + '%' : 'N/A'}</div>
+            </div>
+            ${can('review') && !c.is_anonymized ? `<button class="sx-btn sx-btn-secondary sx-btn-xs" data-action="edit-ocr-fields">${icon('edit', 12)} Edit Fields</button>` : ''}
+          </div>
           ${renderExtractedFieldsList(c.extracted_fields, c.field_confidences)}
           ${c.raw_text && !c.pii_masked ? `<details class="sx-details mt-12"><summary>View raw extracted OCR text</summary><pre class="code-box">${esc(c.raw_text)}</pre></details>` : ''}
         </div>
@@ -1264,18 +1301,26 @@
       </div>
       <div class="sx-grid-2">
         <div class="sx-card sx-card-pad">
-          <div class="sx-h2">Authorized Government Source Provenance</div>
-          <div class="sx-subtitle mb-12">Strictly truthful status (never simulated).</div>
+          <div class="sx-between mb-8">
+            <div>
+              <div class="sx-h2">Authorized Government Source Provenance</div>
+              <div class="sx-subtitle" style="margin:0">Strictly truthful status (never simulated).</div>
+            </div>
+            ${can('review') ? `<button class="sx-btn sx-btn-secondary sx-btn-xs" data-action="recheck-source">Re-check Source</button>` : ''}
+          </div>
           <div class="sx-between mb-8"><strong>${esc(src.provider || 'DigiLocker')}</strong>${statusBadge(src.status || 'NOT_CONFIGURED')}</div>
           <p class="text-sm text-muted" style="margin:0">${esc(src.message || 'Not configured.')}</p>
+          ${src.reference ? `<div class="mt-8">${copyChip(`Ref: ${src.reference}`, src.reference)}</div>` : ''}
         </div>
         <div class="sx-card sx-card-pad">
           <div class="sx-h2">ML Model Second Opinion</div>
-          <div class="sx-subtitle mb-12">Advisory only; never overrides rule-based evidence.</div>
+          <div class="sx-subtitle mb-12">Advisory only; never overrides rule-based evidence or human review.</div>
           ${ml && ml.status === 'predicted' ? `<div class="kv-list">
             <div class="kv-item"><span class="k">Model Version</span><span class="v sx-mono">${esc(ml.version)}</span></div>
+            <div class="kv-item"><span class="k">Validation Status</span><span class="v">${statusBadge(ml.validation_status || 'VALIDATED')}</span></div>
             <div class="kv-item"><span class="k">Prediction</span><span class="v">${clsBadge(ml.classification)}</span></div>
             <div class="kv-item"><span class="k">Confidence</span><span class="v sx-mono">${ml.confidence != null ? (ml.confidence * 100).toFixed(1) + '%' : 'N/A'}</span></div>
+            ${ml.validation_metrics?.validation_f1 != null ? `<div class="kv-item"><span class="k">Validation F1</span><span class="v sx-mono">${(ml.validation_metrics.validation_f1 * 100).toFixed(1)}%</span></div>` : ''}
           </div>` : emptyState(ml?.reason || 'No active validated ML model deployed.')}
         </div>
       </div>
@@ -1342,7 +1387,7 @@
         <div class="sx-card sx-card-pad">
           <div class="sx-h2">Document Quality by Category</div>
           <div class="sx-subtitle mb-12">Spot scan quality bottlenecks by ID type</div>
-          ${a.quality_by_doc_type.length ? `<div class="chart-box-sm"><canvas id="chartAnalyticsQuality"></canvas></div>` : emptyState('No document quality metrics yet.', { iconName: 'analytics' })}
+          ${a.quality_by_doc_type.length ? `<div class="chart-box-sm"><canvas id="chartAnalyticsQuality"></canvas></div><div id="chartAnalyticsQualityLegend" style="display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:12px;font-size:12px;color:var(--veil-muted)"></div>` : emptyState('No document quality metrics yet.', { iconName: 'analytics' })}
         </div>
         <div class="sx-card sx-card-pad">
           <div class="sx-h2">Reviewer Workload Distribution</div>
@@ -1361,11 +1406,53 @@
     const el = document.getElementById('chartAnalyticsQuality');
     const items = state.analyticsData.quality_by_doc_type || [];
     if (el && items.length) {
+      const labels = items.map((x) => x.document_type);
+      const colors = labels.map((lbl, idx) => docCategoryColor(lbl, p, idx));
       state.charts.aq = new Chart(el, {
         type: 'bar',
-        data: { labels: items.map((x) => x.document_type), datasets: [{ label: 'Avg Quality %', data: items.map((x) => x.avg_quality_pct), backgroundColor: p.periwinkle, borderRadius: 6 }] },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { min: 0, max: 100, grid: { color: p.border }, ticks: { color: p.muted } }, x: { grid: { display: false }, ticks: { color: p.muted } } } },
+        data: {
+          labels,
+          datasets: [{
+            label: 'Avg Quality %',
+            data: items.map((x) => x.avg_quality_pct),
+            backgroundColor: colors,
+            borderColor: p.surface,
+            borderWidth: 1,
+            borderRadius: 6,
+            maxBarThickness: 56,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                title: (ctxs) => (ctxs[0] ? ctxs[0].label : ''),
+                label: (ctx) => {
+                  const row = items[ctx.dataIndex];
+                  const countTxt = row && row.count != null ? ` (${row.count} case${row.count === 1 ? '' : 's'})` : '';
+                  return ` Avg Quality: ${ctx.parsed.y}%${countTxt}`;
+                },
+              },
+            },
+          },
+          scales: {
+            y: { min: 0, max: 100, grid: { color: p.border }, ticks: { color: p.muted, callback: (v) => `${v}%` } },
+            x: { grid: { display: false }, ticks: { color: p.muted } },
+          },
+        },
       });
+      const legendEl = document.getElementById('chartAnalyticsQualityLegend');
+      if (legendEl) {
+        legendEl.innerHTML = items.map((x, idx) => (
+          `<span style="display:inline-flex;align-items:center;gap:6px">` +
+          `<span style="width:10px;height:10px;border-radius:3px;background:${colors[idx]};display:inline-block;flex-shrink:0"></span>` +
+          `<span>${esc(x.document_type)} <strong style="color:var(--veil-ink)">${x.avg_quality_pct}%</strong></span>` +
+          `</span>`
+        )).join('');
+      }
     }
   }
 
@@ -1386,6 +1473,7 @@
       </div>
 
       ${vr ? `<div class="mb-16">${alert(`${vr.passed_events}/${vr.total_events} events verified · ${vr.anchor_check?.message || ''}`, { variant: vr.valid ? 'safe' : 'danger', title: `Integrity Check: ${vr.overall_status}` })}</div>` : ''}
+      ${state.auditAnchorStatus ? `<div class="mb-16">${alert(state.auditAnchorStatus.message || 'External immutable audit anchoring is unavailable.', { variant: state.auditAnchorStatus.external_anchoring_configured ? 'info' : 'warn', iconName: 'shield', title: `External Anchoring: ${state.auditAnchorStatus.external_anchoring_status || 'UNAVAILABLE'}` })}</div>` : ''}
 
       <div class="sx-card sx-card-pad mb-16">
         <div class="filter-bar">
@@ -1745,7 +1833,8 @@
     const qbtn = t.closest('[data-quick-user]');
     if (qbtn) {
       document.getElementById('loginUser').value = qbtn.dataset.quickUser;
-      document.getElementById('loginPass').value = qbtn.dataset.quickPass;
+      const pwEl = document.getElementById('loginPass');
+      if (pwEl) { pwEl.value = ''; pwEl.focus(); }
       return;
     }
 
@@ -2023,6 +2112,71 @@
         await apiJson(`/api/v1/cases/${encodeURIComponent(state.activeCase.request_id)}/notes`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) });
         toast('Note recorded in audit history.', 'ok'); await loadViewData('case-detail');
       } catch (err) { toast(err.message, 'err'); }
+    } else if (action === 'recheck-source' && state.activeCase) {
+      try {
+        const res = await apiJson(`/api/v1/cases/${encodeURIComponent(state.activeCase.request_id)}/verify-source`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({}),
+        });
+        toast(`Authorized source status: ${humanize(res.authorized_source?.status || 'NOT_CONFIGURED')}`, 'info');
+        await loadViewData('case-detail');
+      } catch (err) { toast(err.message, 'err'); }
+    } else if (action === 'edit-ocr-fields' && state.activeCase) {
+      const c = state.activeCase;
+      const ef = c.extracted_fields || {};
+      const editable = [
+        ['name', 'Full Name'],
+        ['date_of_birth', 'Date of Birth'],
+        ['document_number', 'Document Number'],
+        ['issue_date', 'Issue Date'],
+        ['expiry_date', 'Expiry Date'],
+        ['address', 'Address'],
+      ];
+      const host = document.getElementById('modalHost');
+      if (host) {
+        host.innerHTML = `<div class="sx-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ocrEditTitle">
+          <div class="sx-modal" style="max-width:520px">
+            <div class="sx-modal-head">
+              <strong id="ocrEditTitle" class="sx-h2">Correct Extracted Fields</strong>
+              <button type="button" class="sx-btn sx-btn-ghost sx-btn-icon" id="ocrEditClose" aria-label="Close">${icon('x', 16)}</button>
+            </div>
+            <div class="sx-modal-body">
+              <p class="text-xs text-muted mb-12">Corrections are marked <strong>Manual</strong> (never fabricated OCR confidence) and logged immutably to the audit trail.</p>
+              ${editable.map(([k, lbl]) => `<div class="sx-field"><label class="sx-label">${esc(lbl)}</label><input class="sx-input" data-ocr-edit="${k}" value="${esc(ef[k] || '')}"></div>`).join('')}
+              <div class="sx-field"><label class="sx-label">Reason for Correction (required)</label><input class="sx-input" id="ocrEditReason" placeholder="e.g. Verified directly from high-res original scan"></div>
+            </div>
+            <div class="sx-modal-foot">
+              <button type="button" class="sx-btn sx-btn-secondary sx-btn-sm" id="ocrEditCancel">Cancel</button>
+              <button type="button" class="sx-btn sx-btn-primary sx-btn-sm" id="ocrEditSave">Save &amp; Audit</button>
+            </div>
+          </div>
+        </div>`;
+        const close = () => { host.innerHTML = ''; };
+        document.getElementById('ocrEditClose').onclick = close;
+        document.getElementById('ocrEditCancel').onclick = close;
+        document.getElementById('ocrEditSave').onclick = async () => {
+          const reason = (document.getElementById('ocrEditReason')?.value || '').trim();
+          if (reason.length < 5) return toast('Enter a reason (at least 5 characters).', 'warn');
+          const fields = {};
+          host.querySelectorAll('[data-ocr-edit]').forEach((inp) => {
+            const k = inp.dataset.ocrEdit;
+            const v = inp.value.trim();
+            if (v !== String(ef[k] || '').trim()) fields[k] = v || null;
+          });
+          if (!Object.keys(fields).length) return toast('No field values changed.', 'info');
+          try {
+            const res = await apiJson(`/api/v1/cases/${encodeURIComponent(c.request_id)}/fields`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ fields, reason }),
+            });
+            close();
+            toast(res.message || 'Fields updated.', 'ok');
+            await loadViewData('case-detail');
+          } catch (err) { toast(err.message, 'err'); }
+        };
+      }
     } else if (action === 'anonymize-case') {
       const cid = (document.getElementById('anonymizeCaseId')?.value || document.getElementById('anonymizeCaseSelect')?.value || '').trim();
       if (!cid) return toast('Select a case or enter a Case Request ID.', 'warn');
