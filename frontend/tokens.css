@@ -1,0 +1,181 @@
+/* =========================================================================
+   ShieldX 2.0 — Identity Intelligence Design System Tokens
+   Misty powder blue, soft periwinkle, cool slate & muted sage atmosphere.
+   Zero plain white main-content surfaces; layered tonal depth throughout.
+   ========================================================================= */
+
+:root {
+  /* ---------------- Layered Atmospheric Surface System ---------------- */
+  /* Lightest → slightly deeper: Canvas → Card → Panel / Input → Table Head */
+  --veil-bg: #E6EEF5;              /* Pale powder-blue primary canvas */
+  --veil-bg-ivory: #CDD9E6;        /* Deeper misty blue-grey nested panels & wells */
+  --veil-surface: #D8E3EE;         /* Elevated card / modal surface (tinted, not white) */
+  --veil-surface-subtle: #CFDBE7;  /* Subtle inner container / drawer tint */
+  --sx-surface-grad: linear-gradient(180deg, #DDE6F0 0%, #D4E0EB 100%);
+  --sx-surface-panel: #C9D6E4;     /* Information boxes, callout strips, text wells */
+  --sx-surface-input: #CFDCE8;     /* Recessed form inputs & selects */
+  --sx-surface-input-focus: #E2EAF2; /* Soft illuminated focus state (still tinted) */
+  --sx-surface-thead: #BFCEE0;     /* Table & comparison column headers */
+  --sx-surface-row: #D9E3EE;       /* Table default row */
+  --sx-surface-row-alt: #D2DDE9;   /* Table alternating row */
+  --sx-surface-row-hover: #C5D5E6; /* Table hover wash */
+  --sx-topbar-bg: rgba(214, 226, 238, 0.86);
+
+  /* ---------------- Primary Dusk-Slate & Cerulean Brand Accents ---------------- */
+  --veil-forest: #2D5678;          /* Primary steel-cerulean accent */
+  --veil-forest-hover: #224460;    /* Hover / pressed cerulean */
+  --veil-forest-deep: #1B3146;     /* Dusk-slate sidebar & document viewer */
+  --veil-forest-mid: #25415B;      /* Sidebar gradient mid-stop */
+  --veil-forest-tint: rgba(45, 86, 120, 0.11);
+  --sx-grad-primary: linear-gradient(135deg, #2D587C 0%, #3F6C94 100%);
+  --sx-grad-primary-hover: linear-gradient(135deg, #234766 0%, #335B7E 100%);
+  --sx-grad-periwinkle: linear-gradient(135deg, #4C5F96 0%, #6478B0 100%);
+  --sx-grad-sage: linear-gradient(135deg, #2F685B 0%, #427F70 100%);
+  --sx-grad-danger: linear-gradient(135deg, #8B3E44 0%, #A35158 100%);
+  --sx-grad-brass: linear-gradient(135deg, #8D7140 0%, #A88B54 100%);
+  --sx-grad-active-nav: linear-gradient(135deg, #DBE7F2 0%, #CADAD9 100%);
+
+  /* ---------------- Supporting Sage, Periwinkle & Antique Brass ---------------- */
+  --veil-sage: #8EA8A3;            /* Muted misty sage accent */
+  --veil-sage-strong: #496D68;     /* Accessible sage text/icon stroke */
+  --veil-sage-light: #C6D7DD;      /* Soft misty blue-sage wash */
+  --sx-periwinkle: #5B6EA6;        /* Soft periwinkle accent */
+  --sx-periwinkle-soft: #CFD6EA;   /* Soft periwinkle wash */
+  --sx-periwinkle-border: #AAB5D4; /* Periwinkle border */
+
+  --veil-brass: #B0945E;           /* Restrained antique brass glint */
+  --veil-brass-dark: #7A5F2E;      /* Accessible brass ink on mist */
+  --veil-brass-soft: #E5DEC9;      /* Muted warm-sand tint (harmonized w/ cool mist) */
+
+  /* ---------------- High-Readability Slate Typography Ink ---------------- */
+  --veil-ink: #162433;             /* Primary deep slate ink (AA/AAA on mist) */
+  --veil-ink-soft: #2A3F53;        /* Subheadings & strong labels */
+  --veil-muted: #455B70;           /* Secondary text (WCAG AA on #D8E3EE) */
+  --veil-faint: #597085;           /* Metadata, placeholders, captions */
+  --sx-ink-on-dark: #E8F0F6;       /* Crisp mist ink on dusk sidebar */
+  --sx-muted-on-dark: #B6C8D9;     /* Soft mist secondary on dusk sidebar */
+
+  /* ---------------- Delicate Structural Borders ---------------- */
+  --veil-border: #B4C5D6;          /* Primary hairline border */
+  --veil-border-soft: #C2D1DF;     /* Inner table / list divider */
+  --veil-border-strong: #93A9BF;   /* Focused / emphasized border */
+  --sx-highlight-edge: inset 0 1px 0 rgba(240, 246, 252, 0.52);
+
+  /* ---------------- Harmonized Semantic Status Tokens ---------------- */
+  --sx-safe: #286353;
+  --sx-safe-soft: #C6DDD7;
+  --sx-safe-border: #9FC2B9;
+
+  --sx-warn: #7A5D28;
+  --sx-warn-soft: #E5DCC8;
+  --sx-warn-border: #CBBF9F;
+
+  --sx-danger: #8A3940;
+  --sx-danger-soft: #E6CFD2;
+  --sx-danger-border: #CEABB0;
+
+  --sx-info: #2D5378;
+  --sx-info-soft: #C8D9EB;
+  --sx-info-border: #9FB9D4;
+
+  --sx-neutral-status: #4F4978;
+  --sx-neutral-status-soft: #D4D2E6;
+  --sx-neutral-status-border: #B3AFCE;
+
+  /* ---------------- Typography ---------------- */
+  --sx-font-display: 'Manrope', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --sx-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --sx-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --sx-fs-micro: 0.6875rem;   /* 11px */
+  --sx-fs-xs: 0.75rem;        /* 12px */
+  --sx-fs-sm: 0.8125rem;      /* 13px */
+  --sx-fs-base: 0.875rem;     /* 14px */
+  --sx-fs-md: 0.96875rem;     /* 15.5px */
+  --sx-fs-lg: 1.125rem;       /* 18px */
+  --sx-fs-xl: 1.375rem;       /* 22px */
+  --sx-fs-2xl: 1.75rem;       /* 28px */
+  --sx-fs-display: 2.125rem;  /* 34px */
+
+  --sx-fw-regular: 400;
+  --sx-fw-medium: 500;
+  --sx-fw-semibold: 600;
+  --sx-fw-bold: 700;
+
+  --sx-lh-tight: 1.18;
+  --sx-lh-snug: 1.32;
+  --sx-lh-normal: 1.5;
+  --sx-lh-relaxed: 1.65;
+
+  /* ---------------- Spacing Scale (4px Grid) ---------------- */
+  --sx-sp-1: 4px;
+  --sx-sp-2: 8px;
+  --sx-sp-3: 12px;
+  --sx-sp-4: 16px;
+  --sx-sp-5: 20px;
+  --sx-sp-6: 24px;
+  --sx-sp-8: 32px;
+  --sx-sp-10: 40px;
+  --sx-sp-12: 48px;
+
+  /* ---------------- Corner Radii ---------------- */
+  --sx-r-xs: 6px;
+  --sx-r-sm: 9px;
+  --sx-r-md: 12px;
+  --sx-r-lg: 15px;
+  --sx-r-xl: 20px;
+  --sx-r-pill: 9999px;
+
+  /* ---------------- Soft Atmospheric Slate Elevation ---------------- */
+  --sx-sh-xs: 0 1px 2px rgba(22, 36, 51, 0.06), var(--sx-highlight-edge);
+  --sx-sh-sm: 0 2px 6px rgba(22, 36, 51, 0.07), 0 1px 2px rgba(22, 36, 51, 0.04), var(--sx-highlight-edge);
+  --sx-sh-md: 0 8px 22px rgba(25, 44, 66, 0.09), 0 2px 6px rgba(25, 44, 66, 0.05), var(--sx-highlight-edge);
+  --sx-sh-lg: 0 22px 46px rgba(20, 36, 54, 0.18), 0 4px 14px rgba(20, 36, 54, 0.08);
+  --sx-sh-btn: 0 2px 8px rgba(34, 68, 96, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+
+  /* ---------------- Focus Ring & Transitions ---------------- */
+  --sx-ring: 0 0 0 3px rgba(76, 95, 150, 0.24);
+  --sx-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sx-tr-fast: 150ms var(--sx-ease);
+  --sx-tr-base: 240ms var(--sx-ease);
+
+  /* ---------------- Layout & Z-Index Layers ---------------- */
+  --sx-sidebar-w: 266px;
+  --sx-topbar-h: 64px;
+  --sx-content-max: 1460px;
+
+  --sx-z-base: 1;
+  --sx-z-topbar: 40;
+  --sx-z-scrim: 55;
+  --sx-z-sidebar: 60;
+  --sx-z-popover: 80;
+  --sx-z-modal: 120;
+  --sx-z-toast: 200;
+  --sx-z-tooltip: 250;
+}
+
+/* Base print polish foundation */
+@media print {
+  .sx-no-print,
+  .sidebar,
+  .topbar,
+  .demo-strip,
+  .toast-host,
+  #modalHost {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+    color: #162433 !important;
+  }
+}
+
+/* Respect user motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
